@@ -110,9 +110,13 @@ export async function moderation(request, db, user, out) {
     const id=limited('id',160), action=limited('action',40), note=limited('note');
     if (!id || !action || note===null) return out({error:'Invalid decision'},400);
     let change, followup;
+    const beforeChange=[];
     if (action==='hide' || action==='show') {
       change=query(`UPDATE pef_objects SET is_hidden=? WHERE id=? AND COALESCE(is_hidden,0)<>?
         AND (?='hide' OR NOT EXISTS(SELECT 1 FROM pef_partner_listings WHERE id=pef_objects.id AND published_at IS NULL))`,Number(action==='hide'),id,Number(action==='hide'),action);
+    } else if (action==='delete_listing') {
+      beforeChange.push(query('DELETE FROM pef_partner_listings WHERE id=?',id));
+      change=query('DELETE FROM pef_objects WHERE id=?',id);
     } else if (action==='delete_account') {
       change=query(`INSERT OR IGNORE INTO pef_deleted_accounts(user_id)
         SELECT id FROM users WHERE id=? AND lower(email)<>'ndondina@muchimuchi.fr'`,id);
@@ -138,9 +142,9 @@ export async function moderation(request, db, user, out) {
       SELECT ?,?,?,?,? WHERE changes()=1`,crypto.randomUUID(),user.email,id,action,note);
     const archiveDeleted=action==='delete_account'?[query(`INSERT INTO pef_archived_accounts(user_id)
       SELECT ? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET archived_at=CURRENT_TIMESTAMP`,id)]:[];
-    const result=await db.batch([change,...archiveDeleted,history,...(followup ? [followup] : [])]);
-    if(action==='delete_account'&&!result[0].meta.changes)return out({error:'Ce compte est protégé ou a déjà été supprimé.'},409);
-    return result[0].meta.changes ? out({ok:true}) : out({error:'This item has already changed or is unavailable. Refresh the queue.'},409);
+    const result=await db.batch([...beforeChange,change,...archiveDeleted,history,...(followup ? [followup] : [])]);
+    if(action==='delete_account'&&!result[beforeChange.length].meta.changes)return out({error:'Ce compte est protégé ou a déjà été supprimé.'},409);
+    return result[beforeChange.length].meta.changes ? out({ok:true}) : out({error:'This item has already changed or is unavailable. Refresh the queue.'},409);
   } catch (error) {
     if(/FOREIGN KEY constraint failed/i.test(error.message))
       return out({error:'Ce compte est lié à des données PEF. Utilisez Archiver pour le désactiver.'},409);

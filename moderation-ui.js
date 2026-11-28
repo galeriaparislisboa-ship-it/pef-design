@@ -1,6 +1,6 @@
 (() => {
  const api=window.pefPartners?.api||'https://pef-design-api.galeriaparislisboa.workers.dev';
- const label={delete_account:'Supprimer le compte',hide:'Masquer',show:'Republier',archive:'Archiver',restore:'Restaurer',resolve:'Traiter',dismiss:'Classer',reopen:'Rouvrir',approve:'Certifier',reject:'Refuser',revoke:'Révoquer'};
+ const label={delete_listing:'Supprimer',delete_account:'Supprimer le compte',hide:'Masquer',show:'Republier',archive:'Archiver',restore:'Restaurer',resolve:'Traiter',dismiss:'Classer',reopen:'Rouvrir',approve:'Certifier',reject:'Refuser',revoke:'Révoquer'};
  const states={pending:'À traiter',resolved:'Traité',dismissed:'Classé',approved:'Certifié',rejected:'Refusé',revoked:'Révoqué',available:'Disponible',reserved:'Réservé',sold:'Vendu'};
  const el=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
  const button=(text,run)=>Object.assign(el('button',text),{type:'button',onclick:run});
@@ -132,6 +132,7 @@
    for(const action of actions){
     const control=button(label[action],async()=>{
     if(busy)return;
+    if(action==='delete_listing'&&!confirm('Supprimer définitivement « '+(row.title||'Sans titre')+' » ?'))return;
     if(action==='delete_account'&&!confirm('Supprimer définitivement le compte '+(row.email||row.display_name)+' ? Ses annonces seront retirées du feed.'))return;
     if(['archive','revoke'].includes(action)&&!confirm(label[action]+' ce compte ?'))return;
     busy=true;refreshButton.disabled=true;feedback.textContent='Enregistrement…';
@@ -139,11 +140,11 @@
      await request(path,token,'PATCH',{id:row.id,action,note:note.value});
      data=await request(path,token);renderControls();renderList();
      feedback.textContent='Décision enregistrée.';
-     if(['delete_account','archive','restore','hide','show','approve','revoke'].includes(action))await reloadFeed().catch(()=>{feedback.textContent='Décision enregistrée. Actualisez le flux public pour voir le changement.'});
+     if(['delete_listing','delete_account','archive','restore','hide','show','approve','revoke'].includes(action))await reloadFeed().catch(()=>{feedback.textContent='Décision enregistrée. Actualisez le flux public pour voir le changement.'});
     }catch(error){feedback.textContent=error.message}
     finally{busy=false;refreshButton.disabled=false}
     });
-    if(action==='delete_account')control.classList.add('pef-delete-account');
+    if(['delete_listing','delete_account'].includes(action))control.classList.add('pef-delete-account');
     box.append(control);
    }
    host.append(box);
@@ -192,7 +193,7 @@
      const visibility=row.is_hidden?'Masquée':row.seller_archived?'Compte archivé':'Visible';
      const listingSummary=()=>[visibility,states[row.listing_status]||states.available,Number(row.negotiable)?'Négociable':'',row.category,name(row.seller_id)].filter(Boolean).join(' · ');
      item=card(row.title||'Sans titre',listingSummary());
-     decisions(item.content,row,[row.is_hidden?'show':'hide']);
+     decisions(item.content,row,[row.is_hidden?'show':'hide','delete_listing']);
      openEditor(item.content,row,()=>{
       item.node.querySelector('summary strong').textContent=row.title;
       item.node.querySelector('summary small').textContent=listingSummary();
