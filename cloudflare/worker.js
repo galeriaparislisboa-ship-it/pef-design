@@ -342,11 +342,14 @@ value=String(value).trim();
     return out({ok:true,url:new URL('/media/'+key,url).toString(),type:type.startsWith('image/')?'photo':'video'});
    }
    const input=await request.json().catch(()=>null);
-   if(!input||!Array.isArray(input.photos)||input.photos.length<2||input.photos.length>5)return out({error:'Select 2 to 5 photos'},400);
+   if(!input||!Array.isArray(input.photos)||input.photos.length<2||input.photos.length>6)return out({error:'Select 2 to 5 originals and up to one ecru photo'},400);
    const photos=input.photos,video=input.video_url||'';
    if(photos.some(p=>typeof p!=='string'||!p.startsWith('https://'))||new Set(photos).size!==photos.length)return out({error:'Invalid photo URLs'},400);
 if(video && (typeof video!=='string'||!video.startsWith('https://'))) return out({error:'Invalid video URL'},400);   // New R2 URLs must belong to this listing; existing URLs can be retained.
    const oldPhotos=(()=>{try{return JSON.parse(existing.photos||'[]')}catch{return []}})();
+   const ecruPhotos=photos.filter(photo=>/\/ec000000-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.webp$/i.test(photo));
+   if(ecruPhotos.length>1||ecruPhotos.some(photo=>!oldPhotos.includes(photo))||photos.length-ecruPhotos.length>5)
+    return out({error:'Choose up to 5 original photos and one existing ecru photo'},400);
    const allowedOld=new Set([...oldPhotos,existing.video_url].filter(Boolean));
    const ownPrefix=new URL('/media/listings/'+id+'/',url).toString();
    if([...photos,...(video?[video]:[])].some(p=>!allowedOld.has(p)&&!p.startsWith(ownPrefix)))return out({error:'Media must belong to this listing'},403);
