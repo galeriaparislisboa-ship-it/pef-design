@@ -3,15 +3,17 @@ const images=new Set([...pages,'images.squarespace-cdn.com','static1.squarespace
 const vintedPages=new Set(['www.vinted.pt','vinted.pt','www.vinted.it','vinted.it']);
 const vintedImages=new Set(Array.from({length:4},(_,index)=>'images'+(index+1)+'.vinted.net'));
 const apocPages=new Set(['apoc-store.com','www.apoc-store.com']);
-const apocImageHost='cdn.shopify.com';
-images.add(apocImageHost);
+const shopPages=new Set(['silcohaus.com','www.silcohaus.com']);
+const shopifyImageHost='cdn.shopify.com';
+const shopifyImagePaths=['/s/files/1/0275/2521/8384/','/s/files/1/0704/0063/9269/'];
+images.add(shopifyImageHost);
 const etsyPages=new Set(['www.etsy.com','etsy.com']);
 const etsyImages=new Set(['i.etsystatic.com']);
 for(const host of [...vintedImages,...etsyImages])images.add(host);
 function allowed(value,hosts,base){
  try{
   const url=new URL(value,base);
-  if(url.hostname===apocImageHost&&!url.pathname.startsWith('/s/files/1/0275/2521/8384/'))return null;
+  if(url.hostname===shopifyImageHost&&!shopifyImagePaths.some(path=>url.pathname.startsWith(path)))return null;
   return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&(hosts.has(url.hostname)||(hosts===images&&/(?:^|\.)(?:cdninstagram\.com|fbcdn\.net)$/.test(url.hostname)))?url:null;
  }catch{return null}
 }
@@ -149,6 +151,28 @@ async function importApoc(url){
   price:cart.currency==='EUR'&&Number.isSafeInteger(variant.price)?euroPrice(variant.price/100):null,photos,
   seller:handle?{name:designer,url:root+'/collections/'+handle}:{name:'APOC Store',url:root}};
 }
+async function importShop(url){
+ const match=url.pathname.match(/^(\/(?:[a-z]{2}(?:-[a-z]{2})?))?(\/products\/[a-z0-9-]+)\/?$/i);
+ const variantId=url.searchParams.get('variant');
+ if(!match||(variantId!==null&&!/^\d+$/.test(variantId)))throw Error('Enter a valid SILCOHAUS product URL.');
+ const [,locale='',path]=match;
+ const root='https://silcohaus.com';
+ const [product,cart]=await Promise.all([
+  retrieve(new URL(locale+path+'.js',root),shopPages,1024*1024,'application/json,text/javascript'),
+  retrieve(new URL(locale+'/cart.js',root),shopPages,1024*1024,'application/json,text/javascript').catch(()=>null)
+ ]);
+ const data=JSON.parse(product.body.toString('utf8'));
+ const variants=data.variants||[];
+ const variant=variantId===null?(variants.find(item=>item.available)||variants[0]):variants.find(item=>String(item.id)===variantId);
+ if(!variant)throw Error('The selected shop variant was not found.');
+ const candidates=[variant.featured_image?.src,...(data.images||[])];
+ const photos=[...new Set(candidates.map(image=>image&&allowed(image,images,root)?.href).filter(Boolean))].slice(0,5);
+ const title=plain(variant.public_title?variant.name:data.title);
+ if(!title||!photos.length)throw Error('No product title and photos were found.');
+ const currency=cart?JSON.parse(cart.body.toString('utf8')).currency:null;
+ return {title,description:plain(data.description),price:currency==='EUR'&&Number.isSafeInteger(variant.price)?euroPrice(variant.price/100):null,
+  photos,seller:{name:'SILCOHAUS',url:root}};
+}
 async function importEtsy(id){
  const key=(process.env.ETSY_API_KEY||'').trim();
  if(!key)throw Error('Etsy automatic import is not configured. Enter listing details and add photos manually.');
@@ -210,6 +234,13 @@ module.exports=async function handler(req,res){
  if(req.method!=='GET')return res.status(405).json({error:'Method not allowed.'});
  const image=req.query?.image==='1';
  const input=req.query?.url;
+ const shop=!image&&typeof input==='string'&&input.length<=2500?allowed(input,shopPages):null;
+ if(shop){
+  try{return res.status(200).json(await importShop(shop))}
+  catch(error){return res.status(422).json({error:error.message||'Shop Online import unavailable.'})}
+ }
+ if(!image&&req.query?.source==='shop-online')
+  return res.status(400).json({error:'Shop Online currently supports SILCOHAUS product URLs.'});
  const post=!image&&typeof input==='string'&&input.length<=2500&&instagramPost(input);
  if(post){
   try{return res.status(200).json(await importInstagram(post,req.query?.instagramAccount))}
@@ -235,7 +266,7 @@ module.exports=async function handler(req,res){
  if(vinted)vinted.search='';
  const hosts=image?images:vinted?vintedPages:pages;
  const url=vinted||(typeof input==='string'&&input.length<=2500?allowed(input,hosts):null);
- if(!url)return res.status(400).json({error:'Enter a Galerie Paris–Lisboa product URL, a Vinted (Portugal or Italy), Etsy or APOC Store listing URL, or an Instagram post URL.'});
+ if(!url)return res.status(400).json({error:'Enter a Galerie Paris–Lisboa product URL, a Vinted (Portugal or Italy), Etsy, APOC Store or SILCOHAUS product URL, or an Instagram post URL.'});
  try{
   if(image&&url.hostname==='images.squarespace-cdn.com')url.searchParams.set('format','1500w');
   const result=await retrieve(url,hosts,image?4*1024*1024:3*1024*1024,image?'image/jpeg,image/png,image/webp':'text/html,application/xhtml+xml');
