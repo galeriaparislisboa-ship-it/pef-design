@@ -2066,6 +2066,8 @@ function mountFridayMedia(row,api,headers){
  const card=document.createElement('div');
  card.className='pef-ios-gallery-card cf-friday-media';
   let photos=Array.isArray(row.photos)?row.photos.slice():[];
+  const isEcruPhoto=photo=>/\/ec000000-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.webp$/i.test(photo);
+  const originalPhotoCount=()=>photos.filter(photo=>!isEcruPhoto(photo)).length;
   let video=(row.media||[]).find(entry=>entry.type==='video')?.url||null;
   const videoPosition=document.createElement('select');videoPosition.setAttribute('aria-label','Video position');
   videoPosition.add(new Option('Video 1 · Before photos','1'));
@@ -2075,7 +2077,7 @@ function mountFridayMedia(row,api,headers){
   const refreshMediaPending=()=>{
    const pending=mediaSnapshot()!==currentMediaSnapshot;
    save.classList.toggle('pef-ios-pending',pending);
-   save.dataset.saved=String(!pending&&photos.length>=2&&photos.length<=5);
+   save.dataset.saved=String(!pending&&photos.length>=2&&originalPhotoCount()<=5);
    if(pending&&status.textContent==='✓ Media saved')status.textContent='';
    if(!save.disabled)save.textContent=save.dataset.saved==='true'?'✓ Media saved':'Save media';
   };
@@ -2129,11 +2131,11 @@ function mountFridayMedia(row,api,headers){
    });
    // Photo additions use a compact control below the video, not an empty grid tile.
    videoToggle.classList.toggle('pef-ios-validated',!!video);videoToggle.innerHTML=video?"<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 4 4L19 6\"/></svg>"+' Replace video':"<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"m17 10 4-3v10l-4-3\"/></svg>"+' Add optional video';videoPosition.hidden=!video;updateVideoPreview();
-   status.textContent=photos.length<2?'Add at least 2 photos':photos.length>5?'Maximum 5 photos':photos.length+' photos ready';
-   status.dataset.complete=photos.length>=2&&photos.length<=5?'yes':'no';addPhotos.hidden=photos.length>=5;
-   save.classList.toggle('pef-ios-save-ready',photos.length>=2&&photos.length<=5);save.classList.toggle('pef-ios-validated',photos.length>=2&&photos.length<=5);refreshMediaPending();
+   status.textContent=photos.length<2?'Add at least 2 photos':originalPhotoCount()>5?'Maximum 5 original photos':photos.length+' photos ready';
+   status.dataset.complete=photos.length>=2&&originalPhotoCount()<=5?'yes':'no';addPhotos.hidden=originalPhotoCount()>=5;
+   save.classList.toggle('pef-ios-save-ready',photos.length>=2&&originalPhotoCount()<=5);save.classList.toggle('pef-ios-validated',photos.length>=2&&originalPhotoCount()<=5);refreshMediaPending();
   }
-  input.onchange=()=>{const files=[...input.files];if(photos.length+files.length>5){status.textContent='Maximum 5 photos';return}for(const file of files){if(!file.type.startsWith('image/'))continue;const url=URL.createObjectURL(file);photos.push(url);pendingPhotos.push({url,file})}draw();input.value=''};
+  input.onchange=()=>{const files=[...input.files];if(originalPhotoCount()+files.length>5){status.textContent='Maximum 5 original photos';return}for(const file of files){if(!file.type.startsWith('image/'))continue;const url=URL.createObjectURL(file);photos.push(url);pendingPhotos.push({url,file})}draw();input.value=''};
   videoToggle.onclick=()=>videoInput.click();
   videoInput.onchange=()=>{const file=videoInput.files?.[0];if(!file)return;if(!(file.type.startsWith('video/')||/\.(mov|mp4|webm)$/i.test(file.name))||file.size>80*1024*1024){status.textContent='Choose a MOV, MP4 or WebM video up to 80 MB';videoInput.value='';return}if(video?.startsWith('blob:'))URL.revokeObjectURL(video);video=URL.createObjectURL(file);trimStart.value='0';draw()};
   const videoPreview=document.createElement('div');videoPreview.className='pef-ios-video-preview';
@@ -2174,7 +2176,7 @@ function mountFridayMedia(row,api,headers){
    return result.url;
   }
   save.onclick=async()=>{
-   if(photos.length<2||photos.length>5){status.textContent='Choose 2 to 5 photos';return}
+   if(photos.length<2||originalPhotoCount()>5){status.textContent='Choose at least 2 photos, including up to 5 originals';return}
    save.disabled=true;videoPosition.disabled=true;save.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h12l3 3v13H4V4h1ZM8 4v6h8V4M8 20v-7h8v7\"/></svg>"+' Saving…';
    try{
     const urls=[];for(const url of photos){const pending=pendingPhotos.find(p=>p.url===url);urls.push(pending?await upload(pending.file,'image'):url)}
