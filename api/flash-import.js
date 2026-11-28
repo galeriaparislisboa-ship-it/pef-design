@@ -1,3 +1,70 @@
+const {lookup}=require('node:dns');
+const {get}=require('node:https');
+const {BlockList,isIP}=require('node:net');
+
+const nonPublicAddresses=new BlockList();
+for(const [address,prefix] of [
+ ['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],
+ ['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],['192.168.0.0',16],
+ ['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',3],
+])nonPublicAddresses.addSubnet(address,prefix,'ipv4');
+
+function publicShopUrl(value,base){
+ try{
+  const url=new URL(value,base);
+  if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&
+    /^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(url.hostname)&&!isIP(url.hostname)&&
+    !/\.(?:localhost|local|internal|test|invalid|example|onion|lan)$/i.test(url.hostname)){
+   url.hash='';
+   return url;
+  }
+ }catch{}
+ return null;
+}
+
+function getPublicResource(url,accept,signal){
+ return new Promise((resolve,reject)=>{
+  const request=get(url,{agent:false,family:4,signal,headers:{Accept:accept,'Accept-Encoding':'identity'},
+   lookup(host,_options,callback){
+    // Validate the resolved address and use that same address for the connection.
+    lookup(host,{family:4},(error,address)=>{
+     if(error)return callback(Error('The source site could not be reached.'));
+     if(nonPublicAddresses.check(address,'ipv4'))return callback(Error('Enter a public HTTPS product or image URL.'));
+     callback(null,address,4);
+    });
+   }
+  },resolve);
+  request.on('error',reject);
+ });
+}
+
+async function retrievePublic(url,max,accept){
+ const signal=AbortSignal.timeout(8000);
+ for(let redirects=0;redirects<4;redirects++){
+  const response=await getPublicResource(url,accept,signal);
+  try{
+   if([301,302,303,307,308].includes(response.statusCode)){
+    url=response.headers.location&&publicShopUrl(response.headers.location,url);
+    if(!url)throw Error('Invalid redirect from the source site.');
+    continue;
+   }
+   if(response.statusCode===404)throw Error('The source page or photo was not found (404). Check its URL.');
+   const type=(response.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+   if(response.statusCode!==200||!accept.split(',').includes(type))throw Error('The source site did not provide a readable page or photo.');
+   if(Number(response.headers['content-length'])>max)throw Error('The file exceeds the import size limit.');
+   const chunks=[];
+   let size=0;
+   for await(const chunk of response){
+    size+=chunk.length;
+    if(size>max)throw Error('The file exceeds the import size limit.');
+    chunks.push(chunk);
+   }
+   return {body:Buffer.concat(chunks,size),type,url};
+  }finally{response.destroy()}
+ }
+ throw Error('Too many redirects from the source site.');
+}
+
 const pages=new Set(['galeriaparislisboa.com','www.galeriaparislisboa.com']);
 const images=new Set([...pages,'images.squarespace-cdn.com','static1.squarespace.com']);
 const vintedPages=new Set(['www.vinted.pt','vinted.pt','www.vinted.it','vinted.it']);
@@ -73,11 +140,17 @@ function extractPrice(product,meta,html){
    if(price)return price;
   }
  }
+ if(Array.isArray(product?.hasVariant)){
+  const prices=product.hasVariant.map(variant=>[variant?.offers].flat()
+   .map(offer=>offer?.priceCurrency?.toUpperCase()==='EUR'?euroPrice(offer.price):null)
+   .find(Boolean));
+  if(prices[0]&&prices.every(price=>price===prices[0]))return prices[0];
+ }
  const visible=html.match(/<[^>]+class=["'][^"']*\b(?:product-price|ProductItem-product-price)\b[^"']*["'][^>]*>([\s\S]{0,600}?)(?=<\/(?:div|p)>)/i)?.[1];
  const match=plain(visible).match(/(?:€\s*([\d][\d.,\s]*)|([\d][\d.,\s]*)\s*€)/);
  return match?euroPrice(match[1]||match[2]):null;
 }
-function extract(html,base){
+function extract(html,base,generic=false){
  const meta=new Map();
  for(const tag of html.matchAll(/<meta\b[^>]*>/gi)){
   const attrs=Object.fromEntries([...tag[0].matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([,k,a,b])=>[k.toLowerCase(),a??b]));
@@ -87,7 +160,7 @@ function extract(html,base){
  let product;
  function find(node){
   if(!node||typeof node!=='object')return;
-  if([node['@type']].flat().some(type=>type==='Product'||type?.endsWith?.('/Product')))return node;
+  if([node['@type']].flat().some(type=>/^(?:https?:\/\/schema\.org\/)?Product(?:Group)?$/.test(String(type))))return node;
   for(const child of Object.values(node)){const found=find(child);if(found)return found}
  }
  for(const match of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
@@ -96,7 +169,7 @@ function extract(html,base){
  const links=new Map();
  function add(value){
   if(!value)return;
-  const url=allowed(decode(value),images,base);
+  const url=generic?publicShopUrl(decode(value),base):allowed(decode(value),images,base);
   if(url){url.hash='';const key=url.origin+url.pathname;if(!links.has(key))links.set(key,url.href)}
  }
  for(const image of [product?.image].flat())add(typeof image==='string'?image:image?.url||image?.contentUrl);
@@ -107,13 +180,13 @@ function extract(html,base){
    add(hit[1]);if(links.size>=5)break;
   }
  }
- if(!product&&!gallery&&!meta.get('og:type')?.includes('product'))throw Error('Enter a product page URL.');
+ if(!product&&(!gallery||generic)&&!meta.get('og:type')?.includes('product'))throw Error('Enter a product page URL.');
  const headings=[...html.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi)];
  const productHeading=headings.find(([,attributes])=>/product[-_ ]?(?:item[-_ ]?)?title/i.test(attributes));
  const genericTitle=/^Art, design and bespoke creations|^Galeria Paris Lisboa\s*[–—-]/i;
  const visibleHeading=headings.map(([, ,value])=>plain(value)).find(value=>value&&!genericTitle.test(value));
  const slug=decodeURIComponent(base.pathname.split('/').filter(Boolean).at(-1)||'').replace(/-/g,' ');
- const title=[productHeading?.[2],product?.name,visibleHeading,meta.get('og:title')?.[0],slug].map(plain).find(value=>value&&!genericTitle.test(value));
+ const title=(generic?[product?.name,meta.get('og:title')?.[0],visibleHeading]:[productHeading?.[2],product?.name,visibleHeading,meta.get('og:title')?.[0],slug]).map(plain).find(value=>value&&!genericTitle.test(value));
  if(!title||!links.size)throw Error('No product title and photos were found.');
  return {title,price:extractPrice(product,meta,html),description:plain(product?.description||meta.get('og:description')?.[0]||meta.get('description')?.[0]),photos:[...links.values()].slice(0,5)};
 }
@@ -239,8 +312,6 @@ module.exports=async function handler(req,res){
   try{return res.status(200).json(await importShop(shop))}
   catch(error){return res.status(422).json({error:error.message||'Shop Online import unavailable.'})}
  }
- if(!image&&req.query?.source==='shop-online')
-  return res.status(400).json({error:'Shop Online currently supports SILCOHAUS product URLs.'});
  const post=!image&&typeof input==='string'&&input.length<=2500&&instagramPost(input);
  if(post){
   try{return res.status(200).json(await importInstagram(post,req.query?.instagramAccount))}
@@ -266,7 +337,18 @@ module.exports=async function handler(req,res){
  if(vinted)vinted.search='';
  const hosts=image?images:vinted?vintedPages:pages;
  const url=vinted||(typeof input==='string'&&input.length<=2500?allowed(input,hosts):null);
- if(!url)return res.status(400).json({error:'Enter a Galerie Paris–Lisboa product URL, a Vinted (Portugal or Italy), Etsy, APOC Store or SILCOHAUS product URL, or an Instagram post URL.'});
+ if(!url){
+  const external=typeof input==='string'&&input.length<=2500?publicShopUrl(input):null;
+  if(!external)return res.status(400).json({error:'Enter a public HTTPS product URL.'});
+  try{
+   const result=await retrievePublic(external,image?4*1024*1024:3*1024*1024,
+    image?'image/jpeg,image/png,image/webp':'text/html,application/xhtml+xml');
+   if(image){res.setHeader('Content-Type',result.type);return res.status(200).send(result.body)}
+   const html=result.body.toString('utf8');
+   return res.status(200).json({...extract(html,result.url,true),sourceUrl:result.url.href});
+  }catch(error){return res.status(422).json({error:error.message||'Shop Online import unavailable.'})}
+ }
+
  try{
   if(image&&url.hostname==='images.squarespace-cdn.com')url.searchParams.set('format','1500w');
   const result=await retrieve(url,hosts,image?4*1024*1024:3*1024*1024,image?'image/jpeg,image/png,image/webp':'text/html,application/xhtml+xml');
