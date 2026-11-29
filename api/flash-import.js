@@ -67,6 +67,9 @@ async function retrievePublic(url,max,accept){
 
 const pages=new Set(['galeriaparislisboa.com','www.galeriaparislisboa.com']);
 const images=new Set([...pages,'images.squarespace-cdn.com','static1.squarespace.com']);
+const selencyPages=new Set(['www.selency.fr','selency.fr','www.selency.com','selency.com']);
+const selencyImages=new Set(['images.selency.com']);
+for(const host of selencyImages)images.add(host);
 const vintedPages=new Set(['www.vinted.pt','vinted.pt','www.vinted.it','vinted.it']);
 const vintedImages=new Set(Array.from({length:4},(_,index)=>'images'+(index+1)+'.vinted.net'));
 const apocPages=new Set(['apoc-store.com','www.apoc-store.com']);
@@ -331,6 +334,16 @@ module.exports=async function handler(req,res){
  if(apoc){
   try{return res.status(200).json(await importApoc(apoc))}
   catch(error){return res.status(422).json({error:error.message||'APOC Store import unavailable.'})}
+ }
+ const selency=!image&&typeof input==='string'&&input.length<=2500?allowed(input,selencyPages):null;
+ if(selency){
+  if(!/^\/p\/[a-z0-9]+(?:\/[^/]+)?\/?$/i.test(selency.pathname))return res.status(400).json({error:'Enter a Selency listing URL.'});
+  selency.search='';
+  selency.hash='';
+  try{
+   const result=await retrieve(selency,selencyPages,3*1024*1024,'text/html,application/xhtml+xml');
+   return res.status(200).json({...extract(result.body.toString('utf8'),result.url),sourceUrl:result.url.href});
+  }catch(error){return res.status(422).json({error:error.message||'Selency import unavailable.'})}
  }
  const vinted=!image&&typeof input==='string'&&input.length<=2500?allowed(input,vintedPages):null;
  if(vinted&&!/^\/items\/\d+(?:-[^/]+)?\/?$/.test(vinted.pathname))return res.status(400).json({error:'Enter a Vinted Portugal or Vinted Italy listing URL.'});
