@@ -8,8 +8,8 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/assets/branding/favicon-v6.png",
-      "sizes": "1236x1236",
+      "src": "/assets/branding/favicon-v8.png",
+      "sizes": "622x644",
       "type": "image/png",
       "purpose": "any"
     }
