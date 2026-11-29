@@ -2623,7 +2623,24 @@ document.getElementById('feed')?.addEventListener('scroll',pefCheckInfiniteFeed,
  let startY=null,lastLoop=0;
  const atEnd=()=>feed.children.length>1&&feed.scrollHeight-feed.scrollTop-feed.clientHeight<Math.max(12,feed.clientHeight*.08);
  const ready=()=>!feed.classList.contains('hidden')&&!pefRemoteHasMore&&!pefRemoteRefreshBusy&&!pefFeedPagingBusy&&atEnd()&&Date.now()-lastLoop>650;
- function loop(){if(!ready())return false;lastLoop=Date.now();const [first,...cards]=feed.querySelectorAll(':scope > .item');if(cards.length>1){const shift=1+Math.floor(Math.random()*(cards.length-1));for(const card of cards.slice(shift).concat(cards.slice(0,shift)))feed.appendChild(card)}pefFeedPositionId=first?.dataset.pefId||null;feed.scrollTo({top:0,behavior:'instant'});requestAnimationFrame(()=>{feed.dispatchEvent(new Event('scroll'));});return true}
+ function loop(){
+  if(!ready())return false;
+  lastLoop=Date.now();
+  const [first,...cards]=feed.querySelectorAll(':scope > .item');
+  const previousOrder=cards.slice();
+  for(let i=cards.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [cards[i],cards[j]]=[cards[j],cards[i]];
+  }
+  if(cards.length>1&&cards.every((card,i)=>card===previousOrder[i])){
+   cards.push(cards.shift());
+  }
+  for(const card of cards)feed.appendChild(card);
+  pefFeedPositionId=first?.dataset.pefId||null;
+  feed.scrollTo({top:0,behavior:'instant'});
+  requestAnimationFrame(()=>feed.dispatchEvent(new Event('scroll')));
+  return true;
+ }
  feed.addEventListener('touchstart',e=>{startY=e.touches[0]?.clientY??null},{passive:true});
  feed.addEventListener('touchend',e=>{if(startY===null)return;const delta=startY-(e.changedTouches[0]?.clientY??startY);startY=null;if(delta>35){if(pefRemoteHasMore&&atEnd()&&!pefFeedPagingBusy&&!pefRemoteRefreshBusy){pefFeedPagingBusy=true;loadRemote(true).finally(()=>{pefFeedPagingBusy=false;});}else loop();}},{passive:true});
  feed.addEventListener('wheel',e=>{if(e.deltaY>8&&ready()){e.preventDefault();loop()}},{passive:false});
