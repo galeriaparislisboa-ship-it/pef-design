@@ -930,6 +930,18 @@ transform:none!important;
 #create .upload-tile .upload-icon{font-size:18px;line-height:1}
 #create .pef-media-filename{display:block;text-align:center;font-size:12px;overflow-wrap:anywhere}
 #create .pef-import-toolbar button{flex:1 1 0;min-width:0}
+#create #pefFlashToggle{
+ background:linear-gradient(105deg,#0065d6,#6935d5);
+ border-color:#8580fb;
+ color:#fff;
+}
+#create #pefFlashToggle[aria-expanded="true"]{
+ background:linear-gradient(105deg,#0057bd,#592db8);
+}
+#create #pefFlashToggle:focus-visible{
+ outline:2px solid #b4b1ff;
+ outline-offset:2px;
+}
 .pef-flash-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pef-flash-heading label{margin:0}
 #create .pef-flash-heading button{min-height:40px;padding:6px 14px;border:1px solid #777;border-radius:999px;background:transparent;color:#eee}
