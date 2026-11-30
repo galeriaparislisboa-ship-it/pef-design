@@ -144,6 +144,7 @@
     }catch(error){feedback.textContent=error.message}
     finally{busy=false;refreshButton.disabled=false}
     });
+    if(action==='hide'||action==='show')control.dataset.visibilityAction=action;
     if(['delete_listing','delete_account'].includes(action))control.classList.add('pef-delete-account');
     box.append(control);
    }
