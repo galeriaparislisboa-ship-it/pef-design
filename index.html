@@ -1919,17 +1919,9 @@ async function convertForPEF(file,start,onProgress,musicChoice='original',origin
   await pefConverterScript;
  }
  const ff=new window.FFmpegWASM.FFmpeg();
- const urls=[];
- const toBlobURL=async(url,type)=>{
-  const response=await fetch(url);
-  if(!response.ok)throw Error('Unable to load the video converter.');
-  const blobURL=URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));
-  urls.push(blobURL);
-  return blobURL;
- };
  try{
-  const coreURL=await toBlobURL(core+'/ffmpeg-core.js','text/javascript');
-  const wasmURL=await toBlobURL(core+'/ffmpeg-core.wasm','application/wasm');
+  const coreURL=new URL(core+'/ffmpeg-core.js',location.origin).href;
+  const wasmURL=new URL(core+'/ffmpeg-core.wasm',location.origin).href;
   try {
    await ff.load({coreURL,wasmURL});
   } catch (error) {
@@ -1950,7 +1942,7 @@ async function convertForPEF(file,start,onProgress,musicChoice='original',origin
   ff.on('progress',({progress})=>{
    if(Number.isFinite(progress))onProgress('MP4 conversion: '+Math.min(99,Math.max(0,Math.round(progress*100)))+' %');
   });
-  const status=await ff.exec([...args,'-t','10','-vf',"scale=w='trunc(min(1080,iw)/2)*2':h=-2",
+  const status=await ff.exec([...args,'-t','10','-vf',"scale=w='trunc(iw*min(1,min(1080/iw,1920/ih))/2)*2':h=-2,fps=30",
    '-c:v','libx264','-preset','ultrafast','-crf','22','-maxrate','3000k','-bufsize','3000k',
    '-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart','output.mp4']);
   if(status!==0)throw Error('Could not convert this video to MP4.');
@@ -1959,7 +1951,6 @@ async function convertForPEF(file,start,onProgress,musicChoice='original',origin
   return new File([bytes],'pef-'+Date.now()+'.mp4',{type:'video/mp4'});
  }finally{
   ff.terminate();
-  for(const url of urls)URL.revokeObjectURL(url);
  }
 }
 function showPEFProcessingNotice(){document.getElementById('pefProcessingNotice')?.remove();const overlay=document.createElement('div');overlay.id='pefProcessingNotice';overlay.className='pef-processing-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Video submitted');overlay.innerHTML='<div class="pef-processing-card"><div class="pef-processing-brand">PEF <span>DESIGN</span></div><div class="pef-processing-symbol">✓</div><h2>Your video<br>is on its way.</h2><p>Your video has been received and is now being processed and checked for compatibility. Once ready, your listing will be published automatically.</p><div class="pef-processing-status"><span class="pef-processing-dot"></span> VIDEO PROCESSING IN PROGRESS</div><button class="pef-processing-cta" type="button">BACK TO EXPLORE →</button><div class="pef-processing-note">You can close the app. No further action needed.</div></div>';overlay.querySelector('button').onclick=()=>overlay.remove();document.body.appendChild(overlay)}
@@ -2349,24 +2340,29 @@ function mountFridayMedia(row,api,headers){
   save.onclick=async()=>{
    if(photos.length<2||originalPhotoCount()>5){status.textContent='Choose at least 2 photos, including up to 5 originals';return}
    save.disabled=true;videoPosition.disabled=true;save.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h12l3 3v13H4V4h1ZM8 4v6h8V4M8 20v-7h8v7\"/></svg>"+' Saving…';
+   let step='Preparing photos';
    try{
     const urls=[];for(const url of photos){const pending=pendingPhotos.find(p=>p.url===url);urls.push(pending?await upload(pending.file,'image'):url)}
     const videoFile=videoInput.files?.[0];
     let videoUrl=video;
     if(video?.startsWith('blob:')){
      if(!videoFile)throw Error('Choose the video again before saving');
+     step='Converting video to MP4';
      const optimized=await convertForPEF(videoFile,Number(trimStart.value),message=>{status.textContent=message},galleryMusic.value,muteOriginal.checked?0:1,.30);
      if(optimized.size>5*1024*1024)throw Error('Converted video exceeds 5 MB');
-     status.textContent='Uploading compressed MP4…';
+     step='Uploading MP4 to Cloudflare';
+     status.textContent=step+'…';
      videoUrl=await upload(optimized,'video');
     }
+    step='Saving listing media';
+    status.textContent=step+'…';
     const response=await fetch(mediaEndpoint+'/media',{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({photos:urls,video_url:videoUrl,video_position:Number(videoPosition.value)})});
     const result=await response.json();
     if(!response.ok)throw Error(result?.error||'Media save failed');
     for(const candidate of pendingPhotos)URL.revokeObjectURL(candidate.url);
     if(video?.startsWith('blob:'))URL.revokeObjectURL(video);
     photos=urls;video=videoUrl;row.video_url=videoUrl;row.media_order=result.media_order||row.media_order;currentMediaSnapshot=mediaSnapshot();pendingPhotos.length=0;videoInput.value='';draw();status.textContent='✓ Media saved';await loadRemote();
-   }catch(e){status.textContent=e.message||'Unable to save'}finally{save.disabled=false;videoPosition.disabled=false;save.textContent=save.dataset.saved==='true'?'✓ Media saved':'Save media'}
+   }catch(e){status.textContent=step+': '+(e.message||'Unable to save')}finally{save.disabled=false;videoPosition.disabled=false;save.textContent=save.dataset.saved==='true'?'✓ Media saved':'Save media'}
   };
   const addPhotos=document.createElement('button');addPhotos.type='button';addPhotos.className='pef-ios-add-photos';addPhotos.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>"+' Add photos';addPhotos.onclick=()=>input.click();
   const actions=document.createElement('div');actions.className='pef-ios-media-actions';const galleryMusic=document.createElement('select');galleryMusic.setAttribute('aria-label','Video soundtrack');
