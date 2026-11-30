@@ -561,7 +561,7 @@
     if(!listings.length)host.append(element('p','No listings yet.'));
   }
 
-  function viewPage(page,listings,headers) {
+  function viewPage(page,listings,headers,backScreen='profile') {
     const root=document.getElementById('pefPublicSellerContent');
     const heading=element('div');
     heading.className='pef-public-heading';
@@ -592,7 +592,7 @@
       grid.append(card);
     }
     delete root.dataset.sellerId;
-    root.dataset.partnerPreview='true';
+    root.dataset.partnerPreview=backScreen;
     root.replaceChildren(heading,grid);
     if(!listings.length)root.append(element('p','No listings yet.'));
     window.show('sellerPublic');
@@ -601,10 +601,11 @@
   function back() {
     const screen=document.getElementById('sellerPublic');
     const root=document.getElementById('pefPublicSellerContent');
-    if(!screen||screen.classList.contains('hidden')||root?.dataset.partnerPreview!=='true')return false;
+    const backScreen=root?.dataset.partnerPreview;
+    if(!screen||screen.classList.contains('hidden')||!backScreen)return false;
     delete root.dataset.partnerPreview;
     root.replaceChildren();
-    window.show('profile');
+    window.show(backScreen);
     return true;
   }
 
@@ -727,7 +728,9 @@
         }));
         body.append(button('Generate private preview link',node=>run(node,feedback,async()=>{
           const result=await request(path+'/preview',headers,'POST');
-          link.value=result.url;link.hidden=false;link.select();
+          const url=new URL(result.url);
+          url.pathname='/';
+          link.value=url.href;link.hidden=false;link.select();
           return 'Private preview link valid for 7 days. Copy it to share.';
         })),link,feedback);
         if(!page.email?.endsWith('@provisional.invalid'))body.append(invite);
@@ -771,12 +774,7 @@
     const feedback=status(), heading=element('h1',preview?'Seller page preview':'Take over your seller page');
     host.replaceChildren(heading,feedback);
     if(preview){
-      const headers={Authorization:'Preview '+preview};
-      try{
-        const {page,listings}=await request('/api/partners/preview',headers);
-        heading.hidden=true;
-        renderPreview(host,page,listings,headers);
-      }catch(error){feedback.textContent=error.message}
+      location.replace('/#'+new URLSearchParams({preview}));
       return;
     }
     if(!invite){feedback.textContent='Open the personal invitation link from your email.';return}
@@ -823,4 +821,21 @@
   window.pefPartners={mount,api,session,back,profileExtras,marketplaceListing};
   const onboardingHost=document.getElementById('pef-partner-onboarding');
   if(onboardingHost)void onboarding(onboardingHost);
+  else document.addEventListener('DOMContentLoaded',async()=>{
+    const preview=new URLSearchParams(location.hash.slice(1)).get('preview');
+    if(!preview)return;
+    const root=document.getElementById('pefPublicSellerContent');
+    const feedback=status();
+    feedback.textContent='Loading seller page…';
+    root.dataset.partnerPreview='feed';
+    root.replaceChildren(feedback);
+    window.show('sellerPublic');
+    const headers={Authorization:'Preview '+preview};
+    try{
+      const {page,listings}=await request('/api/partners/preview',headers);
+      if(feedback.isConnected&&!document.getElementById('sellerPublic').classList.contains('hidden')){
+        viewPage(page,listings,headers,'feed');
+      }
+    }catch(error){feedback.textContent=error.message}
+  });
 })();
