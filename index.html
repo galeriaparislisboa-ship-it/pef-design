@@ -2203,7 +2203,22 @@ function mountFridayMedia(row,api,headers){
    grid.replaceChildren();
    photos.forEach((url,i)=>{
     const tile=document.createElement('div');tile.className='pef-ios-tile';tile.draggable=true;tile.dataset.index=i;
-    const img=document.createElement('img');img.loading='lazy';img.draggable=false;img.src=url;img.alt='Photo '+(i+1);
+    const img=document.createElement('img');img.loading='lazy';img.draggable=false;img.alt='Photo '+(i+1);
+    if(url.startsWith(api+'/media/listings/partner_')){
+     fetch(url,{headers,redirect:'error'}).then(async response=>{
+      if(!response.ok)throw Error('Photo unavailable');
+      if(!grid.contains(img))return;
+      const blob=await response.blob();
+      if(!grid.contains(img))return;
+      const preview=URL.createObjectURL(blob);
+      img.loading='eager';
+      img.onload=img.onerror=()=>URL.revokeObjectURL(preview);
+      img.src=preview;
+     }).catch(()=>{img.alt='Photo '+(i+1)+' unavailable'});
+    }else{
+     img.onerror=()=>{img.alt='Photo '+(i+1)+' unavailable'};
+     img.src=url;
+    }
     const badge=document.createElement('span');badge.className='pef-ios-number';badge.textContent=i+1;
     const remove=document.createElement('button');remove.type='button';remove.className='pef-ios-remove';remove.textContent='×';remove.setAttribute('aria-label','Remove photo '+(i+1));remove.onclick=()=>{photos.splice(i,1);draw()};
     tile.append(img,badge,remove);
