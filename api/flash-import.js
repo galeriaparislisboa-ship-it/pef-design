@@ -263,22 +263,17 @@ async function importShop(url){
 }
 async function importEtsy(id){
  const key=(process.env.ETSY_API_KEY||'').trim();
- const secret=(process.env.ETSY_API_SHARED_SECRET||'').trim();
- const credential=key.includes(':')?key:key&&secret?key+':'+secret:'';
- if(!credential)throw Error('Etsy automatic import is not configured. Enter listing details and add photos manually.');
+ if(!key)throw Error('Etsy automatic import is not configured. Enter listing details and add photos manually.');
  const response=await fetch('https://openapi.etsy.com/v3/application/listings/'+id+'?includes=Shop,Images',{
-  headers:{'x-api-key':credential,Accept:'application/json'},
+  headers:{'x-api-key':key,Accept:'application/json'},
   redirect:'error',
   signal:AbortSignal.timeout(8000)
  });
- if(response.status===401||response.status===403)throw Error('Etsy denied API access. Check the app credentials and access in Etsy.');
- if(response.status===404)throw Error('This Etsy listing is no longer available. Try another item link.');
- if(!response.ok)throw Error('Etsy could not provide this listing. Try again or enter the details manually.');
+ if(!response.ok)throw Error('Etsy could not provide this listing. Check the link or enter the details manually.');
  const listing=await response.json();
  if(!listing.title||listing.state!=='active')throw Error('This Etsy listing is unavailable.');
- const photos=[...(listing.images||[])].sort((a,b)=>a.rank-b.rank)
-  .map(image=>allowed(image.url_570xN,etsyImages)?.href||allowed(image.url_fullxfull,etsyImages)?.href).filter(Boolean);
- if(!photos.length)throw Error('Etsy did not provide downloadable photos for this listing.');
+ const photos=(listing.images||[]).toSorted((a,b)=>a.rank-b.rank)
+  .map(image=>allowed(image.url_570xN||image.url_fullxfull,etsyImages)?.href).filter(Boolean);
  const shop=listing.shop?.shop_name;
  const {amount,divisor,currency_code:currency}=listing.price||{};
  return {title:plain(listing.title),description:plain(listing.description),
