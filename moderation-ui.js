@@ -8,7 +8,7 @@
  async function request(path,token,method='GET',data){
   const response=await fetch(api+path,{method,headers:{Authorization:'Bearer '+token,...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});
   const payload=await response.json().catch(()=>null);
-  if(!response.ok||!payload)throw Error(payload?.error||'Service momentanément indisponible.');
+  if(!response.ok||!payload)throw Object.assign(Error(payload?.error||'Service momentanément indisponible.'),{status:response.status});
   return payload;
  }
  function menu(labelText,options){
@@ -135,14 +135,20 @@
     if(action==='delete_listing'&&!confirm('Supprimer définitivement « '+(row.title||'Sans titre')+' » ?'))return;
     if(action==='delete_account'&&!confirm('Supprimer définitivement le compte '+(row.email||row.display_name)+' ? Ses annonces seront retirées du feed.'))return;
     if(['archive','revoke'].includes(action)&&!confirm(label[action]+' ce compte ?'))return;
-    busy=true;refreshButton.disabled=true;feedback.textContent='Enregistrement…';
+    busy=true;control.disabled=true;refreshButton.disabled=true;feedback.textContent='Enregistrement…';
     try{
      await request(path,token,'PATCH',{id:row.id,action,note:note.value});
      data=await request(path,token);renderControls();renderList();
      feedback.textContent='Décision enregistrée.';
      if(['delete_listing','delete_account','archive','restore','hide','show','approve','revoke'].includes(action))await reloadFeed().catch(()=>{feedback.textContent='Décision enregistrée. Actualisez le flux public pour voir le changement.'});
-    }catch(error){feedback.textContent=error.message}
-    finally{busy=false;refreshButton.disabled=false}
+    }catch(error){
+     feedback.textContent=error.message;
+     if(error.status===409){
+      try{data=await request(path,token);renderControls();renderList();feedback.textContent='État actualisé.'}
+      catch{ /* Keep the original error if refreshing fails. */ }
+     }
+    }
+    finally{busy=false;control.disabled=false;refreshButton.disabled=false}
     });
     if(action==='hide'||action==='show')control.dataset.visibilityAction=action;
     if(['delete_listing','delete_account'].includes(action))control.classList.add('pef-delete-account');

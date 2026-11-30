@@ -180,6 +180,8 @@ export default {
    try{
     await initializeModeration(env.DB);
     const result=await env.DB.prepare(`SELECT id,seller_id,title,description,category,price,city,country,whatsapp,listing_status,negotiable,trade,promotion_price,object_date,views,${listingLikeCount},whatsapp_clicks,created_at,photos,video_url,media_order,trim_start,trim_end,
+     COALESCE((SELECT MAX(log.created_at) FROM pef_moderation_log log
+       WHERE log.target=pef_objects.id AND log.action='show' AND log.created_at>=pef_objects.created_at),created_at) AS feed_published_at,
      (SELECT badge FROM pef_seller_badges WHERE seller_id=pef_objects.seller_id) AS seller_badge,
      COALESCE((SELECT p.name FROM pef_partner_listings l JOIN pef_partner_pages p ON p.id=l.page_id WHERE l.id=pef_objects.id),
        (SELECT display_name FROM pef_seller_badges WHERE seller_id=pef_objects.seller_id AND badge<>'none')) AS seller_name,
@@ -189,7 +191,7 @@ export default {
      (SELECT l.page_id FROM pef_partner_listings l JOIN pef_partner_presentation p ON p.page_id=l.page_id
        WHERE l.id=pef_objects.id AND p.logo IS NOT NULL) AS seller_logo_page,
      (SELECT l.source_url FROM pef_partner_listings l WHERE l.id=pef_objects.id) AS source_url
-     FROM pef_objects WHERE ${visibleListing} ORDER BY created_at DESC LIMIT 100`).all();
+     FROM pef_objects WHERE ${visibleListing} ORDER BY feed_published_at DESC, created_at DESC, id DESC LIMIT 100`).all();
     const listings=result.results.map(row=>listingWithMedia({...row,source_url:marketplaceListingUrl(row.source_url)}));
     return out({listings,count:listings.length});
    }

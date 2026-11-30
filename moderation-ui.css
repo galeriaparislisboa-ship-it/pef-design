@@ -26,3 +26,4 @@
 #pefCloudflareProfile .pef-moderation .pef-delete-account{background:#f2a7ae;color:#401418;border-color:#d7818b}
 #pefCloudflareProfile .pef-moderation .pef-decision button[data-visibility-action="show"]{background:#45454a;color:#fff;border-color:#45454a}
 #pefCloudflareProfile .pef-moderation .pef-decision button[data-visibility-action="hide"]{background:#e5e5e9;color:#1c1c1e;border-color:#d8d8dc}
+#pefCloudflareProfile.cf-admin-profile button:active,#pefCloudflareProfile.cf-admin-profile button:disabled{filter:brightness(1.16);opacity:.65}
