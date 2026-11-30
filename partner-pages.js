@@ -574,14 +574,15 @@
     const grid=element('div');grid.className='pef-public-grid';
     for(const listing of listings){
       const card=element('article');card.className='pef-public-object';
-      const cover=button('',()=>{
-        const dialog=element('dialog');
-        dialog.className='pef-partner-object-preview';
-        dialog.append(button('Close',()=>dialog.close()),element('h2',listing.title),element('p',listing.description));
-        showPhotos(dialog,listing.photos,headers);
-        dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-        document.body.append(dialog);dialog.showModal();
-      });
+      const cover=button('',()=>window.renderPEFObjectViewer({
+        name:listing.title,description:listing.description,price:listing.price,photos:listing.photos,
+      },async(url,signal)=>{
+        const response=await fetch(url,{
+          headers:url.startsWith(api+'/media/')?headers:{},referrerPolicy:'no-referrer',signal,
+        });
+        if(!response.ok)throw new Error('Photo unavailable');
+        return URL.createObjectURL(await response.blob());
+      }));
       cover.className='pef-public-cover';
       cover.setAttribute('aria-label','View '+listing.title);
       showPhotos(cover,listing.photos.slice(0,1),headers);
