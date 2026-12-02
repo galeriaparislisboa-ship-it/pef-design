@@ -218,8 +218,10 @@ export default {
    const old=await env.DB.prepare('SELECT id,is_hidden FROM pef_objects WHERE id=? AND seller_id=?').bind(id,account.id).first();
    if(old)return out({id,published:!old.is_hidden});
    const {title,description,category,price,city,country,whatsapp,photos,video_url='',object_date='',negotiable=false,trade=false}=input;
+   if(typeof title==='string'&&title.trim().length>45)return out({error:'Title must contain at most 45 characters'},400);
+   if(typeof description==='string'&&description.trim().length>80)return out({error:'Description must contain at most 80 characters'},400);
    const required=[title,description,category,city,country,whatsapp];
-   if(required.some(value=>typeof value!=='string'||!value.trim())||title.length>60||description.length>80||[category,city,country].some(value=>value.length>60)||
+   if(required.some(value=>typeof value!=='string'||!value.trim())||[category,city,country].some(value=>value.length>60)||
      !/^\d+(?:\.\d{1,2})?$/.test(String(price))||Number(price)<=0||!/^\+?[0-9\s().-]{7,20}$/.test(whatsapp)||
      typeof negotiable!=='boolean'||typeof trade!=='boolean'||typeof object_date!=='string'||(object_date&&!/^c\. \d{4}$/.test(object_date)))return out({error:'Check the listing details and contact number'},400);
    if(!Array.isArray(photos)||photos.length<2||photos.length>5||new Set(photos).size!==photos.length)return out({error:'Select 2 to 5 photos'},400);
@@ -276,7 +278,9 @@ value=String(value).trim();
 }else{
      if(typeof value!=='string')return out({error:'Invalid '+key},400);
      value=value.trim();
-     if((!value&&!['description','object_date'].includes(key))||value.length>(key==='description'?2000:key==='title'?120:160))return out({error:'Invalid '+key},400);
+     if(key==='title'&&value.length>45)return out({error:'Title must contain at most 45 characters'},400);
+     if(key==='description'&&value.length>80)return out({error:'Description must contain at most 80 characters'},400);
+     if((!value&&!['description','object_date'].includes(key))||value.length>160)return out({error:'Invalid '+key},400);
      if(key==='listing_status'&&!['available','sold','reserved'].includes(value))return out({error:'Invalid status'},400);
     }
     fields.push(key+'=?');values.push(value);
