@@ -184,24 +184,48 @@
       return image;
     });
     const draw=selected.draw;
-    const flash=button('Flash import',control=>run(control,importFeedback,async()=>{
-      if(!source.value||!source.checkValidity())throw Error('Enter a valid listing URL.');
-      const product=initial.product&&initial.url===source.value
-        ?initial.product:await flashImport(source.value,account.value);
-      const imported=await Promise.allSettled(product.photos.slice(0,5).map(async (url,index)=>{
-        const response=await fetch('/api/flash-import?'+new URLSearchParams({url,image:'1'}));
-        if(!response.ok)throw Error('Photo unavailable');
-        const blob=await response.blob();
-        return new File([blob],'Imported photo '+(index+1),{type:blob.type});
-      }));
-      photos=imported.filter(result=>result.status==='fulfilled').map(result=>result.value);
-      form.elements.title.value=[...(product.title||'')].slice(0,60).join('');
-      form.elements.description.value=[...(product.description||'')].slice(0,80).join('');
-      form.elements.price.value=product.price??'';
-      draw();
-      return photos.length+' photos imported. Review the details and add photos if needed.';
-    }));
-    form.append(flash,importFeedback);
+    let initialProduct=initial.product;
+    const clearUrl=button('Clear URL',()=>{
+      source.value='';
+      account.value='';
+      initialProduct=null;
+      source.oninput();
+      importFeedback.textContent='';
+      importFeedback.classList.remove('pef-action-error');
+      source.focus();
+    });
+    const flash=button('Flash import',async control=>{
+      source.readOnly=true;
+      account.readOnly=true;
+      clearUrl.disabled=true;
+      try{
+        await run(control,importFeedback,async()=>{
+          if(!source.value||!source.checkValidity())throw Error('Enter a valid listing URL.');
+          const cached=initial.url===source.value ? initialProduct : null;
+          initialProduct=null;
+          const product=cached||await flashImport(source.value,account.value);
+          const imported=await Promise.allSettled(product.photos.slice(0,5).map(async (url,index)=>{
+            const response=await fetch('/api/flash-import?'+new URLSearchParams({url,image:'1'}));
+            if(!response.ok)throw Error('Photo unavailable');
+            const blob=await response.blob();
+            return new File([blob],'Imported photo '+(index+1),{type:blob.type});
+          }));
+          const nextPhotos=imported.filter(result=>result.status==='fulfilled').map(result=>result.value);
+          if(!nextPhotos.length)throw Error('No photos could be imported. Try again or enter another URL.');
+          photos=nextPhotos;
+          form.elements.title.value=[...(product.title||'')].slice(0,60).join('');
+          form.elements.description.value=[...(product.description||'')].slice(0,80).join('');
+          form.elements.price.value=product.price??'';
+          draw();
+          return photos.length+' photos imported. Review the details and add photos if needed.';
+        });
+      }finally{
+        source.readOnly=false;
+        account.readOnly=false;
+        clearUrl.disabled=false;
+      }
+    });
+    form.append(flash,clearUrl,importFeedback);
     field(form,'title','Title',{max:60});
     field(form,'description','Description',{type:'textarea',max:80,required:false});
     field(form,'price','Price (€)',{type:'number',required:false});
