@@ -195,15 +195,15 @@
         return new File([blob],'Imported photo '+(index+1),{type:blob.type});
       }));
       photos=imported.filter(result=>result.status==='fulfilled').map(result=>result.value);
-      form.elements.title.value=[...(product.title||'')].slice(0,60).join('');
-      form.elements.description.value=[...(product.description||'')].slice(0,80).join('');
+      form.elements.title.value=(product.title||'').slice(0,45);
+      form.elements.description.value=(product.description||'').slice(0,80);
       form.elements.price.value=product.price??'';
       draw();
       return photos.length+' photos imported. Review the details and add photos if needed.';
     }));
     form.append(flash,importFeedback);
-    field(form,'title','Title',{max:60});
-    field(form,'description','Description',{type:'textarea',max:80,required:false});
+    field(form,'title','Title (45 characters max)',{max:45});
+    field(form,'description','Description (80 characters max)',{type:'textarea',max:80,required:false});
     field(form,'price','Price (€)',{type:'number',required:false});
     categoryField(form).required=false;
     const pick=element('input');
@@ -403,8 +403,8 @@
       if(!path&&listing.description)card.append(element('p',listing.description));
       if(path){
         const form=element('form'), feedback=status();
-        field(form,'title','Title',{value:listing.title,max:60});
-        field(form,'description','Description',{value:listing.description,type:'textarea',max:80,required:false});
+        field(form,'title','Title (45 characters max)',{value:listing.title,max:45});
+        field(form,'description','Description (80 characters max)',{value:listing.description,type:'textarea',max:80,required:false});
         field(form,'price','Price (€)',{value:listing.price,type:'number'});
         categoryField(form,listing.category||'');
         field(form,'city','City',{value:listing.city,max:60});
@@ -422,6 +422,9 @@
         edit.append(element('summary','Edit listing'),form);
         submit(form,'Save details',feedback,async()=>{
           const details=values(form);
+          for(const key of ['title','description']){
+            if(details[key]===savedValues[key])delete details[key];
+          }
           if(marketplace&&!details.whatsapp.trim()&&!listing.whatsapp)delete details.whatsapp;
           await request('/api/listings/'+encodeURIComponent(listing.id),headers,'PATCH',details);
           await refresh();
