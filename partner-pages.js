@@ -1,6 +1,6 @@
 (() => {
   const production = 'https://pef-design.vercel.app';
-  const api = location.origin===production
+  const api = (location.origin === production || location.origin === 'https://getappp.com')
     ? 'https://pef-design-api.galeriaparislisboa.workers.dev'
     : 'https://pef-design-api-staging.galeriaparislisboa.workers.dev';
   const sessionKey='pefCloudflareSession';
