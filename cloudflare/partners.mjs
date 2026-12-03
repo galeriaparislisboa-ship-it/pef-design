@@ -9,7 +9,7 @@ const query = (db, sql, ...values) => db.prepare(sql).bind(...values);
 const rows = async (db, sql, ...values) => (await query(db, sql, ...values).all()).results;
 const sha = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, '0')).join('');
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
-const clientOrigin = env => env.PEF_PARTNER_APP_ORIGIN || 'https://pef-design.vercel.app';
+const clientOrigin = env => env.PEF_PARTNER_APP_ORIGIN || 'https://getappp.com';
 
 function marketplaceUrl(value,profile=false) {
   let url;
