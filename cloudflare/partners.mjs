@@ -326,7 +326,7 @@ export async function partners(request,env,user,out) {
       },body:JSON.stringify({
         from:'P. <login@auth.galeriaparislisboa.com>',to:[page.email],subject:'Take over your seller page on P.',
         text:'A seller page for '+page.name+' is ready on P.. Use this personal link within 3 days to verify your email and take over your page:\n\n'+url.href,
-        ...(page.id==='c2ee8a8e-7398-4125-8d03-dbe2198bc8c5' ? {subject:rolloInvitation.subject,text:rolloInvitation.text.replace('[Insert Rollo Studio’s personal activation link]',url.href),html:rolloInvitation.html.replace(/<strong style='([^']+)'>Activate your Rollo Studio page<\/strong><br><span style='[^']+'>[^<]+<\/span>/,(_,style)=>'<a href="'+url.href+'" style="'+style+';text-decoration:none">Activate your Rollo Studio page</a>'),attachments:rolloInvitation.attachments} : {})
+        ...(page.id==='c2ee8a8e-7398-4125-8d03-dbe2198bc8c5' ? {bcc:['ndondina@muchimuchi.fr'],subject:rolloInvitation.subject,text:rolloInvitation.text.replace('[Insert Rollo Studio’s personal activation link]',url.href),html:rolloInvitation.html.replace(/<strong style='([^']+)'>Activate your Rollo Studio page<\/strong><br><span style='[^']+'>[^<]+<\/span>/,(_,style)=>'<a href="'+url.href+'" style="'+style+';text-decoration:none">Activate your Rollo Studio page</a>'),attachments:rolloInvitation.attachments} : {})
       })}).catch(()=>null);
       if (!delivery?.ok) {
         await query(db,'UPDATE pef_partner_pages SET invite_hash=?,invite_until=? WHERE id=? AND invite_hash=? AND owner_id IS NULL',
