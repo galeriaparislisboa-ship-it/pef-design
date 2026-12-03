@@ -748,7 +748,13 @@
         link.readOnly=true;link.hidden=true;link.setAttribute('aria-label','Private preview link');
         const invite=button('Send takeover invitation',node=>run(node,feedback,async()=>{
           if(!confirm('Send the seller an invitation to take over '+page.name+'?'))return;
-          await request(path+'/invite',headers,'POST');
+          try{
+            await request(path+'/invite',headers,'POST');
+          }catch(error){
+            alert('Invitation could not be sent to '+page.name+'. '+error.message);
+            throw error;
+          }
+          alert('Invitation sent to '+page.name+'. The link is valid for 3 days.');
           return 'Invitation emailed. This link is valid for 3 days.';
         }));
         body.append(button('Generate private preview link',node=>run(node,feedback,async()=>{
