@@ -1179,11 +1179,11 @@ details.pef-listing-options>label>input:focus-visible,details.pef-listing-option
 .pef-category-art img {
  position: absolute;
  inset: 50% auto auto 50%;
- width: 90%;
- height: 90%;
- object-fit: contain;
+ width: 100%;
+ height: 100%;
+ object-fit: cover;
  object-position: center;
- transform: translate(calc(-50% + var(--subject-x, 0%)), calc(-50% + var(--subject-y, 0%)));
+ transform: translate(calc(-50% + var(--subject-x, 0%)), calc(-50% + var(--subject-y, 0%))) scale(var(--subject-scale, 1));
 }
 .pef-category-label { min-height: 2.4em; overflow-wrap: anywhere; }
 @media (max-width: 799px) {
@@ -1701,8 +1701,12 @@ function pefCenterCategorySubject(image) {
  const offset = (min, max, fit) => Math.max(-12, Math.min(12,
   (0.5 - (min + max + 1) / (size * 2)) * fit * 100
  ));
- image.style.setProperty('--subject-x', offset(left, right, fitX) + '%');
- image.style.setProperty('--subject-y', offset(top, bottom, fitY) + '%');
+ const x = offset(left, right, fitX);
+ const y = offset(top, bottom, fitY);
+ const shift = Math.max(Math.abs(x), Math.abs(y));
+ image.style.setProperty('--subject-x', x + '%');
+ image.style.setProperty('--subject-y', y + '%');
+ image.style.setProperty('--subject-scale', String(1 + shift / 50));
 }
 function pefRenderDiscovery() {
  const track = document.querySelector('.pef-category-track');
