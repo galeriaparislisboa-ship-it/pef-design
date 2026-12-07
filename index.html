@@ -1126,25 +1126,28 @@ details.pef-listing-options>label>input:focus-visible,details.pef-listing-option
 <style id="pef-discovery-navigation">
 #pefDiscovery { display: none; }
 .app:has(> #feed:not(.hidden)) {
- --pef-discovery-top: calc(90px + env(safe-area-inset-top, 0px));
- --pef-discovery-height: 76px;
+ --pef-discovery-safe-top: env(safe-area-inset-top, 0px);
+ --pef-discovery-height: calc(76px + var(--pef-discovery-safe-top));
+}
+.app:has(> #feed:not(.hidden)):has(> #pefDiscovery:not(:empty)) > .top {
+ display: none !important;
 }
 .app:has(> #feed:not(.hidden)) > #pefDiscovery:not(:empty) {
  position: fixed;
- inset: var(--pef-discovery-top) 0 auto;
+ inset: 0 0 auto;
  z-index: 4;
  display: flex;
  align-items: center;
  height: var(--pef-discovery-height);
  gap: 12px;
- padding: 6px 16px;
+ padding: calc(6px + var(--pef-discovery-safe-top)) 16px 6px;
  overflow-x: auto;
  scrollbar-width: none;
  background: #000;
 }
 #pefDiscovery::-webkit-scrollbar { display: none; }
-.app:has(> #pefDiscovery:not(:empty)) > #categories {
- top: calc(var(--pef-discovery-top) + var(--pef-discovery-height)) !important;
+.app:has(> #feed:not(.hidden)):has(> #pefDiscovery:not(:empty)) > #categories {
+ top: var(--pef-discovery-height) !important;
 }
 #pefDiscovery button {
  flex: 0 0 58px;
