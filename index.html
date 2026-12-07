@@ -1178,10 +1178,12 @@ details.pef-listing-options>label>input:focus-visible,details.pef-listing-option
 .pef-category-track button[aria-pressed="true"] .pef-category-art { border-color: #fff; }
 .pef-category-art img {
  position: absolute;
- inset: 0;
- width: 100%;
- height: 100%;
- object-fit: cover;
+ inset: 50% auto auto 50%;
+ width: 90%;
+ height: 90%;
+ object-fit: contain;
+ object-position: center;
+ transform: translate(calc(-50% + var(--subject-x, 0%)), calc(-50% + var(--subject-y, 0%)));
 }
 .pef-category-label { min-height: 2.4em; overflow-wrap: anywhere; }
 @media (max-width: 799px) {
@@ -1664,6 +1666,44 @@ function pefAvailabilityBadge(status){
  return '<span class="pef-feed-status pef-feed-'+status+'">'+pefAvailabilityLabels[status].toUpperCase()+'</span>';
 }
 const pefNegotiableBadge='<span class="pef-feed-status pef-feed-negotiable">NEGOTIABLE</span>';
+function pefCenterCategorySubject(image) {
+ // Recenter subjects on a uniform background, such as a drawing on paper.
+ const size = 40;
+ const canvas = document.createElement('canvas');
+ canvas.width = canvas.height = size;
+ const context = canvas.getContext('2d', {willReadFrequently: true});
+ if (!context) return;
+ context.drawImage(image, 0, 0, size, size);
+ const {data} = context.getImageData(0, 0, size, size);
+ const difference = offset => Math.max(
+  Math.abs(data[offset] - data[0]),
+  Math.abs(data[offset + 1] - data[1]),
+  Math.abs(data[offset + 2] - data[2])
+ );
+ const corners = [size - 1, size * (size - 1), size * size - 1];
+ if (corners.some(pixel => difference(pixel * 4) > 24)) return;
+
+ let left = size, right = -1, top = size, bottom = -1, count = 0;
+ for (let y = 1; y < size - 1; y++) {
+  for (let x = 1; x < size - 1; x++) {
+   if (difference((y * size + x) * 4) < 38) continue;
+   left = Math.min(left, x);
+   right = Math.max(right, x);
+   top = Math.min(top, y);
+   bottom = Math.max(bottom, y);
+   count++;
+  }
+ }
+ if (count < 12 || count > size * size * 0.65) return;
+
+ const fitX = Math.min(1, image.naturalWidth / image.naturalHeight);
+ const fitY = Math.min(1, image.naturalHeight / image.naturalWidth);
+ const offset = (min, max, fit) => Math.max(-12, Math.min(12,
+  (0.5 - (min + max + 1) / (size * 2)) * fit * 100
+ ));
+ image.style.setProperty('--subject-x', offset(left, right, fitX) + '%');
+ image.style.setProperty('--subject-y', offset(top, bottom, fitY) + '%');
+}
 function pefRenderDiscovery() {
  const track = document.querySelector('.pef-category-track');
  const feedItems = items.filter(listing => listing.url || listing.photos?.length);
@@ -1727,8 +1767,17 @@ function pefRenderDiscovery() {
   const thumbnail = document.createElement('img');
   thumbnail.alt = '';
   thumbnail.loading = 'lazy';
-  thumbnail.src = pefMobileMedia(image, 'image');
-  thumbnail.addEventListener('error', () => thumbnail.remove(), {once: true});
+  const src = pefMobileMedia(image, 'image');
+  thumbnail.crossOrigin = 'anonymous';
+  thumbnail.addEventListener('load', () => {
+   if (thumbnail.crossOrigin) pefCenterCategorySubject(thumbnail);
+  }, {once: true});
+  thumbnail.addEventListener('error', () => {
+   thumbnail.removeAttribute('crossorigin');
+   thumbnail.addEventListener('error', () => thumbnail.remove(), {once: true});
+   thumbnail.src = src;
+  }, {once: true});
+  thumbnail.src = src;
   picture.append(thumbnail);
  }
 }
