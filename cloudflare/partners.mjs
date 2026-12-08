@@ -102,6 +102,7 @@ async function saveDraft(request,env,page,out) {
   const form = await request.formData().catch(()=>null);
   if (!form) return out({error:'Invalid draft'},400);
   const title = text(form,'title',60), description = text(form,'description',80), category = text(form,'category',60);
+  if(category.trim().toLowerCase()==='architecture')return out({error:'Create Architecture projects from Post'},400);
   const price = text(form,'price',20), source = text(form,'source_url',1500);
   const photos = form.getAll('photo');
   if (!title || (price && (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price)<=0)) ||

@@ -7,6 +7,9 @@ import {issueCode,consumeCode} from "./auth-email-code.mjs";
 // Deploy only after configuring ADMIN_PASSWORD, GALLERY_PASSWORD, SESSION_SECRET as Worker secrets.
 // Bind DB (D1) and MEDIA (R2). No anonymous admin access.
 const ORIGINS = new Set(['https://pef-design.vercel.app','https://pef-design-bs4xn2zv3-pef-design.vercel.app','https://pef-design-git-feature-cloudflare-auth-no-sup-8503c8-pef-design.vercel.app','https://pef-design-6y7bxstu7-pef-design.vercel.app']);
+const isArchitecture = category => typeof category==="string" && category.trim().toLowerCase()==="architecture";
+const canManageArchitecture = user => user.role==="admin" && user.email.toLowerCase()==="ndondina@muchimuchi.fr";
+const architecturePhone = "+33683436115";
 const enc = new TextEncoder();
 const signInLifetime = 7 * 24 * 60 * 60;
 function base64url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -218,9 +221,11 @@ export default {
    const old=await env.DB.prepare('SELECT id,is_hidden FROM pef_objects WHERE id=? AND seller_id=?').bind(id,account.id).first();
    if(old)return out({id,published:!old.is_hidden});
    const {title,description,category,price,city,country,whatsapp,photos,video_url='',object_date='',negotiable=false,trade=false}=input;
-   const required=[title,description,category,city,country,whatsapp];
-   if(required.some(value=>typeof value!=='string'||!value.trim())||title.length>60||description.length>80||[category,city,country].some(value=>value.length>60)||
-     !/^\d+(?:\.\d{1,2})?$/.test(String(price))||Number(price)<=0||!/^\+?[0-9\s().-]{7,20}$/.test(whatsapp)||
+   const architecture=isArchitecture(category);
+   if(architecture&&!canManageArchitecture(user))return out({error:'Architecture publishing is restricted to the administrator'},403);
+   const required=[title,description,category,city,country,...(architecture?[]:[whatsapp])];
+   if(required.some(value=>typeof value!=='string'||!value.trim())||title.length>60||description.length>(architecture?150:80)||[category,city,country].some(value=>value.length>60)||
+     (!architecture&&(!/^\d+(?:\.\d{1,2})?$/.test(String(price))||Number(price)<=0||!/^\+?[0-9\s().-]{7,20}$/.test(whatsapp)))||
      typeof negotiable!=='boolean'||typeof trade!=='boolean'||typeof object_date!=='string'||(object_date&&!/^c\. \d{4}$/.test(object_date)))return out({error:'Check the listing details and contact number'},400);
    if(!Array.isArray(photos)||photos.length<2||photos.length>5||new Set(photos).size!==photos.length)return out({error:'Select 2 to 5 photos'},400);
    const base='/media/listings/'+id+'/';
@@ -237,7 +242,7 @@ export default {
    if(!Number.isFinite(trimStart)||trimStart<0||trimStart>86400)return out({error:'Invalid video selection'},400);
    const ordered=orderedMedia(photos,video_url,input.video_position===1?1:2);
    const migratedGallery=account.badge==null&&user.role==='gallery'&&user.email.toLowerCase()==='galeriaparislisboa@gmail.com'&&account.id==='f81528f3-3c3c-4590-9ee9-543f950b6884';
-   const hidden=migratedGallery||['verified','professional','gallery'].includes(account.badge)?0:1;
+   const hidden=architecture||migratedGallery||['verified','professional','gallery'].includes(account.badge)?0:1;
    try{
     const objects=await Promise.all([...photoKeys,...(videoKey?[videoKey]:[])].map(key=>env.MEDIA.head(key)));
     if(objects.some(object=>!object))return out({error:'One or more media files are missing'},400);
@@ -246,7 +251,7 @@ export default {
       SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP
       WHERE NOT EXISTS (SELECT 1 FROM pef_archived_accounts WHERE user_id=?)
       ON CONFLICT(id) DO NOTHING RETURNING id,is_hidden`)
-     .bind(id,account.id,title.trim(),description.trim(),category.trim(),String(price),city.trim(),country.trim(),whatsapp.trim(),JSON.stringify(photos),video_url,JSON.stringify(ordered),videoKey?trimStart:0,videoKey?trimStart+10:0,object_date,Number(negotiable),Number(trade),hidden,account.id).first();
+     .bind(id,account.id,title.trim(),description.trim(),architecture?'Architecture':category.trim(),architecture?'':String(price),city.trim(),country.trim(),architecture?architecturePhone:whatsapp.trim(),JSON.stringify(photos),video_url,JSON.stringify(ordered),videoKey?trimStart:0,videoKey?trimStart+10:0,architecture?'':object_date,Number(!architecture&&negotiable),Number(!architecture&&trade),hidden,account.id).first();
     const saved=row||await env.DB.prepare('SELECT id,is_hidden FROM pef_objects WHERE id=? AND seller_id=?').bind(id,account.id).first();
     return saved?out({id,published:!saved.is_hidden},row?201:200):out({error:'Account unavailable'},403);
    }catch(error){console.error('Listing creation failed',error.message);return out({error:'Unable to publish this listing'},500);}
@@ -259,12 +264,20 @@ export default {
    const account=await env.DB.prepare('SELECT id FROM users WHERE lower(email)=? LIMIT 1').bind(user.email.toLowerCase()).first();
    if(!account)return out({error:'Account not found'},403);
    const id=decodeURIComponent(path.split('/').pop());
-   const existing=await env.DB.prepare('SELECT id,seller_id FROM pef_objects WHERE id=? LIMIT 1').bind(id).first();
+   const existing=await env.DB.prepare('SELECT id,seller_id,category FROM pef_objects WHERE id=? LIMIT 1').bind(id).first();
    if(!existing)return out({error:'Listing not found'},404);
    if(user.role!=='admin'&&existing.seller_id!==account.id)return out({error:'Forbidden'},403);
    const input=await request.json().catch(()=>null);
    if(!input||typeof input!=='object'||Array.isArray(input))return out({error:'Invalid JSON'},400);
    const allowed=['title','description','price','city','country','category','whatsapp','listing_status','promotion_price','object_date','negotiable','trade'];
+   const architecture=isArchitecture(existing.category);
+   if(isArchitecture(input.category)!==architecture&&'category' in input)return out({error:'Create a new listing to change the listing type'},400);
+   if(architecture){
+    if(!canManageArchitecture(user))return out({error:'Architecture editing is restricted to the administrator'},403);
+    if(typeof input.description==='string'&&input.description.trim().length>150)return out({error:'Use 150 characters or fewer'},400);
+    if(['price','promotion_price','whatsapp','object_date','negotiable','trade'].some(key=>key in input))return out({error:'Field unavailable for Architecture'},400);
+    if('category' in input)input.category='Architecture';
+   }
    const keys=Object.keys(input);
    if(!keys.length||keys.some(k=>!allowed.includes(k)))return out({error:'Unsupported field'},400);
    const fields=[],values=[];
