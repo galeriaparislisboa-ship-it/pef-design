@@ -72,10 +72,10 @@ async function main() {
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende des posts Architecture sans agrandir le texte.');
   }
-  assert.ok(home.body.includes('isArchitecture&&!x.profileViewer?pefFeedAvatarMarkup(x.sellerId,x.sellerLogoPage)'),
-    'Le logo de profil doit être repris dans le cartouche des posts Architecture du feed.');
-  assert.ok(home.body.includes('architectureLogo?\'<span class="pef-public-seller-link">\'+architectureLogo'),
-    'Le logo Architecture doit utiliser le même alignement que les autres logos du feed.');
+  assert.match(home.body, /const architectureProfile = isArchitecture && !x\.profileViewer && Boolean\(x\.sellerId\)/,
+    'Les posts Architecture du feed associés à un studio doivent reprendre sa ligne de profil.');
+  assert.match(home.body, /:architectureProfile\|\|!isArchitecture&&x\.sellerId&&[^\n]*pef-public-seller-link[^\n]*pefFeedAvatarMarkup\(x\.sellerId,x\.sellerLogoPage\)[^\n]*pef-seller-inline-name/,
+    'Architecture doit partager la ligne du feed avec le logo, le nom et la flèche du profil.');
   assert.ok(!profilePreview.body.includes('const phoneLandscape = matchMedia('),
     'Le mode plein écran du feed ne doit pas se déclencher sur un profil partagé.');
   for (const html of [home.body, profilePreview.body, preview.body]) {
