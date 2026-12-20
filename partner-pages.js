@@ -723,6 +723,12 @@
       for(const page of pages){
         const control=button(page.name+(admin?(page.owner_id?' · Claimed':' · Provisional'):''),
           node=>run(node,message,()=>open(page.id)));
+        if(admin && page.owner_id){
+          control.textContent=page.name+' · ';
+          const claimed=element('span','Claimed');
+          claimed.style.color='#86efac';
+          control.append(claimed);
+        }
         body.append(control);
       }
       if(!pages.length&&!admin)root.remove();
