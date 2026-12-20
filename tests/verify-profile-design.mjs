@@ -65,6 +65,11 @@ async function main() {
   assert.match(profilePreview.body, /id="pefPublicSellerContent"/);
   assert.match(profilePreview.body, /renderPEFPublicSeller\(profile\.id,/);
   assert.match(profilePreview.body, /pefOpenProfileExploreCard\(item\.id,/);
+  for (const html of [home.body, profilePreview.body, preview.body]) {
+    assert.ok(/\[data-pef-photo-framing="landscape-backdrop"\][^{}]*\[data-pef-landscape\][^{}]*\{[^}]*object-fit:contain/.test(html),
+      'Le cadrage paysage doit conserver la photo entière sur les posts configurés.');
+    assert.ok(html.includes('pefFitLandscapePhotos(card);'), 'Le fond doit suivre le chargement de chaque photo.');
+  }
   assert.match(profilePreview.headers.get('x-robots-tag') ?? '', /\bnoimageindex\b/);
   assert.match(profilePreview.headers.get('cache-control') ?? '', /\bno-store\b/);
   assert.match(onboarding.body, /location\.replace\("\/view#preview="\+value\)/);

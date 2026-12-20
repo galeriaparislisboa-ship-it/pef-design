@@ -111,7 +111,7 @@ function listingItem(row, page) {
   const mediaOrder = Array.from({ length: Math.max(0, Math.min(20, (Number(row.video_position) || 2) - 1)) }, () => 'photo');
   mediaOrder.push('video');
   return {
-    id: row.id, name: row.title, description: row.description, sellerName: page.name,
+    id: row.id, name: row.title, description: row.description, sellerName: page.name, photoFraming: row.photo_framing,
     category: row.category, city: row.city, country: row.country, price: row.price, priceBasis: row.price_basis,
     listingStatus: row.listing_status, negotiable: Boolean(Number(row.negotiable)), trade: Boolean(Number(row.trade)),
     architectureStudio: row.architecture_studio, year: row.object_date,
@@ -239,6 +239,6 @@ export function updatePartnerPreviewApi(source) {
     .replace(projection, `listings.map(row => Object.fromEntries([
       'id','title','description','price','photos','is_hidden','category','city','country','price_basis',
       'listing_status','negotiable','trade','video_url','video_position','video_rotation','trim_start','trim_end',
-      'object_date','architecture_studio','music_track_id','music_config',
+      'object_date','architecture_studio','music_track_id','music_config','photo_framing',
     ].map(key => [key,row[key]])))`);
 }
