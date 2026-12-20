@@ -65,6 +65,13 @@ async function main() {
   assert.match(profilePreview.body, /id="pefPublicSellerContent"/);
   assert.match(profilePreview.body, /renderPEFPublicSeller\(profile\.id,/);
   assert.match(profilePreview.body, /pefOpenProfileExploreCard\(item\.id,/);
+  for (const html of [home.body, preview.body]) {
+    assert.ok(html.includes('id="pef-architecture-landscape-feed"'), 'Le feed Architecture doit proposer le diaporama paysage.');
+    assert.ok(html.includes("activeCategory === 'Architecture' && !feed.classList.contains('hidden')"),
+      'Le mode plein écran doit être réservé au feed Architecture.');
+  }
+  assert.ok(!profilePreview.body.includes('const phoneLandscape = matchMedia('),
+    'Le mode plein écran du feed ne doit pas se déclencher sur un profil partagé.');
   for (const html of [home.body, profilePreview.body, preview.body]) {
     assert.ok(/\[data-pef-photo-framing="landscape-backdrop"\][^{}]*\[data-pef-landscape\][^{}]*\{[^}]*object-fit:contain/.test(html),
       'Le cadrage paysage doit conserver la photo entière sur les posts configurés.');
