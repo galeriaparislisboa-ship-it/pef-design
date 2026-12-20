@@ -1,6 +1,15 @@
 const phoneLandscape = '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px)';
+const phonePortrait = '(orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 600px)';
 
 const style = `<style id="pef-architecture-landscape-feed">
+@media ${phonePortrait}, ${phoneLandscape} {
+ #feed.feed>.item[data-pef-architecture]>.caption { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
+}
+#feed.feed>.item[data-pef-architecture]>.caption>.pef-architecture-identity { display:flex;align-items:center; }
+#feed.feed>.item[data-pef-architecture]>.caption>.pef-architecture-identity:has(img:not([hidden]))>.pef-seller-inline-name {
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.app[data-pef-architecture-restoring]>#feed.feed>.item[data-pef-architecture]>.caption { visibility:hidden!important; }
 @media ${phoneLandscape} {
  .app[data-pef-architecture-immersive]>:is(.top,#pefDiscovery,#categories,.nav) { display:none!important; }
  .app[data-pef-architecture-immersive]>#feed.feed {
@@ -10,9 +19,12 @@ const style = `<style id="pef-architecture-landscape-feed">
  .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture] { background:#000!important; }
  .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture]::before,
  .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture]::after,
- .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture]>:is(.caption,.side,.pef-photo-dots,.pef-smart-backdrop),
+ .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture]>:is(.side,.pef-photo-dots,.pef-smart-backdrop),
  .app[data-pef-architecture-immersive]>#feed.feed .item[data-pef-architecture] .pef-photo-slide>.pef-photo-blur,
  .app[data-pef-architecture-immersive]>#feed.feed .item[data-pef-architecture] .pef-video-slide::before { display:none!important; }
+ .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture]>.caption {
+   display:block!important;visibility:hidden!important;pointer-events:none!important;
+ }
  .app[data-pef-architecture-immersive]>#feed.feed>.item[data-pef-architecture] .pef-photo-carousel {
    background:#000!important;touch-action:pan-x pan-y pinch-zoom!important;
  }
@@ -31,6 +43,7 @@ const client = String.raw`(function pefAlignMobileFeed(){
  const app = feed.parentElement;
  const headers = [document.getElementById('pefDiscovery'), document.querySelector('.app>.top')];
  const phoneLandscape = matchMedia('${phoneLandscape}');
+ const portraitCaptionScroll = new WeakMap();
  let lastHeight = 0, lastWidth = 0, dragging = false, timer, restoreFrame = 0;
  let immersive = false, scene = null;
 
@@ -46,6 +59,8 @@ const client = String.raw`(function pefAlignMobileFeed(){
  function rememberScene() {
   if (!restoreFrame && activeCategory === 'Architecture' && feed.clientWidth && feed.clientWidth === lastWidth) {
    scene = readScene();
+   const caption = !immersive && scene?.card.querySelector(':scope > .caption');
+   if (caption) portraitCaptionScroll.set(scene.card, caption.scrollTop);
   }
  }
 
@@ -56,9 +71,20 @@ const client = String.raw`(function pefAlignMobileFeed(){
    feed.scrollTop = saved.index * feed.clientHeight;
    const carousel = saved.card.querySelector('.pef-photo-carousel');
    if (carousel) carousel.scrollTo({ left: saved.slide * carousel.clientWidth, behavior: 'instant' });
+   const caption = !immersive && saved.card.querySelector(':scope > .caption');
+   if (caption) {
+    const height = Math.ceil(caption.getBoundingClientRect().height);
+    if (height) saved.card.style.setProperty('--pef-caption-height', height + 'px');
+    caption.scrollTop = portraitCaptionScroll.get(saved.card) ?? 0;
+   }
   };
   restore();
-  restoreFrame = requestAnimationFrame(() => { restore(); restoreFrame = 0; rememberScene(); });
+  restoreFrame = requestAnimationFrame(() => {
+   restore();
+   app.removeAttribute('data-pef-architecture-restoring');
+   restoreFrame = 0;
+   rememberScene();
+  });
  }
 
  function size() {
@@ -68,6 +94,7 @@ const client = String.raw`(function pefAlignMobileFeed(){
   const saved = changed && (scene?.card.parentElement === feed ? scene : readScene());
   immersive = next;
   app.toggleAttribute('data-pef-architecture-immersive', immersive);
+  if (changed) app.toggleAttribute('data-pef-architecture-restoring', Boolean(saved && !immersive && feed.clientWidth));
   if (!feed.clientWidth) return;
 
   const top = immersive ? 0 : Math.max(...headers.map(el => el.getBoundingClientRect().bottom));
@@ -112,7 +139,15 @@ export function applyArchitectureLandscapeFeed(path, source) {
  const end = source.indexOf('})();', start + anchor.length);
  if (start < 0 || end < 0) return source;
 
+ const attribution = 'const attribution=isArchitecture?pefArchitectureAttribution(x):x.creatorCredit;';
+ const creditRow = 'attribution?`<div class="pef-seller-inline"><span class="pef-seller-inline-name">';
+ const profileItem = 'const item={...source,index:0,pefKey:String(id),phone,marketplace:null,';
+ const captionHeight = "if(item)item.style.setProperty('--pef-caption-height',Math.ceil(entry.target.getBoundingClientRect().height)+'px')";
  return (source.slice(0, start) + client + source.slice(end + '})();'.length))
+   .replace(attribution, () => attribution + "const architectureLogo=isArchitecture&&!x.profileViewer?pefFeedAvatarMarkup(x.sellerId,x.sellerLogoPage):'';")
+   .replace(creditRow, () => 'attribution?`<div class="pef-seller-inline${architectureLogo?\' pef-architecture-identity\':\'\'}">${architectureLogo}<span class="pef-seller-inline-name">')
+   .replace(profileItem, () => profileItem.replace('index:0,', 'index:0,profileViewer:true,'))
+   .replace(captionHeight, () => "if(!item)continue;const height=Math.ceil(entry.target.getBoundingClientRect().height);if(item.hasAttribute('data-pef-architecture')&&(!height||feed.parentElement.hasAttribute('data-pef-architecture-immersive')))continue;item.style.setProperty('--pef-caption-height',height+'px')")
    .replace('function position(img){\n  if(img.dataset.pefFramed)return;', `function position(img){
   if(feed.parentElement?.hasAttribute('data-pef-architecture-immersive')&&img.closest('#feed>.item[data-pef-architecture]')){
    img.style.removeProperty('object-position');return;

@@ -69,7 +69,11 @@ async function main() {
     assert.ok(html.includes('id="pef-architecture-landscape-feed"'), 'Le feed Architecture doit proposer le diaporama paysage.');
     assert.ok(html.includes("activeCategory === 'Architecture' && !feed.classList.contains('hidden')"),
       'Le mode plein écran doit être réservé au feed Architecture.');
+    assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
+      'Le retour en portrait doit restaurer la légende des posts Architecture sans agrandir le texte.');
   }
+  assert.ok(home.body.includes('isArchitecture&&!x.profileViewer?pefFeedAvatarMarkup(x.sellerId,x.sellerLogoPage)'),
+    'Le logo de profil doit être repris dans le cartouche des posts Architecture du feed.');
   assert.ok(!profilePreview.body.includes('const phoneLandscape = matchMedia('),
     'Le mode plein écran du feed ne doit pas se déclencher sur un profil partagé.');
   for (const html of [home.body, profilePreview.body, preview.body]) {
