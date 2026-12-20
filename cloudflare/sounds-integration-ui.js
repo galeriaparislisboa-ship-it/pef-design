@@ -2,7 +2,7 @@
 if(window.pefSoundsIntegration)return;window.pefSoundsIntegration=true;
 const base='/sounds', tracksById=new Map(), lookupCache=new Map(), pendingIds=new Set();
 let catalogPromise,preview,active,activeHost,activeControl,mutedVideos=new Map(),observer,scheduled=false,fetching=false;
-const validTrack=id=>/^ps-(?:00[1-9]|0[1-9][0-9]|100)$/.test(id||'');
+const validTrack=id=>/^ps-(?:00[1-9]|0[1-9][0-9]|1[0-4][0-9]|150)$/.test(id||'');
 const validPost=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(id)&&!id.startsWith('local-');
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
 const link=(text,url)=>{const a=el('a','',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
