@@ -1,0 +1,30 @@
+name: DA des profils de P.
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment-url:
+        description: URL du déploiement à contrôler avant sa mise en ligne
+        required: false
+        default: https://getappp.com/
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/profile-design.yml
+      - tests/verify-profile-design.mjs
+  schedule:
+    - cron: '23 7 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  profile-design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Vérifier la DA des profils et de leur prévisualisation
+        env:
+          PEF_DEPLOYMENT_URL: ${{ inputs['deployment-url'] || 'https://getappp.com/' }}
+        run: node tests/verify-profile-design.mjs "$PEF_DEPLOYMENT_URL"
