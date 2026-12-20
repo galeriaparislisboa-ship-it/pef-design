@@ -48,9 +48,11 @@ async function main() {
   assert.ok(base.protocol === 'https:' && !base.username && !base.password,
     'Indiquer l’URL HTTPS publique ou l’URL HTTPS de prévisualisation du déploiement.');
 
-  const [home, preview] = await Promise.all([
+  const [home, preview, profilePreview, onboarding] = await Promise.all([
     get(new URL('/', base)),
     get(new URL('/private-feed-preview', base)),
+    get(new URL('/view', base)),
+    get(new URL('/seller-onboarding.html', base)),
   ]);
   const partnerScript = home.body.match(/<script\b[^>]*\bsrc="([^"\s]*\/partner-pages\.js(?:\?[^"\s]*)?)"/i)?.[1];
   assert.ok(partnerScript, 'Le script de rendu des profils provisoires doit être chargé.');
@@ -60,6 +62,12 @@ async function main() {
 
   const failures = checkProfileDesign(home.body, partner.body, preview.body, preview.headers.get('x-robots-tag'));
   assert.deepEqual(failures, [], 'Régression de la direction artistique des profils P.');
+  assert.match(profilePreview.body, /id="pefPublicSellerContent"/);
+  assert.match(profilePreview.body, /renderPEFPublicSeller\(profile\.id,/);
+  assert.match(profilePreview.body, /pefOpenProfileExploreCard\(item\.id,/);
+  assert.match(profilePreview.headers.get('x-robots-tag') ?? '', /\bnoimageindex\b/);
+  assert.match(profilePreview.headers.get('cache-control') ?? '', /\bno-store\b/);
+  assert.match(onboarding.body, /location\.replace\("\/view#preview="\+value\)/);
   console.log(`DA des profils et prévisualisation vérifiées sur ${base.host}.`);
 }
 
