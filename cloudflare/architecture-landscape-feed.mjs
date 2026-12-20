@@ -5,8 +5,7 @@ const style = `<style id="pef-architecture-landscape-feed">
 @media ${phonePortrait}, ${phoneLandscape} {
  #feed.feed>.item[data-pef-architecture]>.caption { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
 }
-#feed.feed>.item[data-pef-architecture]>.caption>.pef-architecture-identity { display:flex;align-items:center; }
-#feed.feed>.item[data-pef-architecture]>.caption>.pef-architecture-identity:has(img:not([hidden]))>.pef-seller-inline-name {
+#feed.feed>.item[data-pef-architecture]>.caption>.pef-architecture-identity>.pef-public-seller-link:has(img:not([hidden]))>.pef-seller-inline-name {
  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
 }
 .app[data-pef-architecture-restoring]>#feed.feed>.item[data-pef-architecture]>.caption { visibility:hidden!important; }
@@ -140,12 +139,12 @@ export function applyArchitectureLandscapeFeed(path, source) {
  if (start < 0 || end < 0) return source;
 
  const attribution = 'const attribution=isArchitecture?pefArchitectureAttribution(x):x.creatorCredit;';
- const creditRow = 'attribution?`<div class="pef-seller-inline"><span class="pef-seller-inline-name">';
+ const creditRow = 'attribution?`<div class="pef-seller-inline"><span class="pef-seller-inline-name">${escapeHTML(attribution)}</span></div>`';
  const profileItem = 'const item={...source,index:0,pefKey:String(id),phone,marketplace:null,';
  const captionHeight = "if(item)item.style.setProperty('--pef-caption-height',Math.ceil(entry.target.getBoundingClientRect().height)+'px')";
  return (source.slice(0, start) + client + source.slice(end + '})();'.length))
    .replace(attribution, () => attribution + "const architectureLogo=isArchitecture&&!x.profileViewer?pefFeedAvatarMarkup(x.sellerId,x.sellerLogoPage):'';")
-   .replace(creditRow, () => 'attribution?`<div class="pef-seller-inline${architectureLogo?\' pef-architecture-identity\':\'\'}">${architectureLogo}<span class="pef-seller-inline-name">')
+   .replace(creditRow, () => 'attribution?`<div class="pef-seller-inline${architectureLogo?\' pef-architecture-identity\':\'\'}">${architectureLogo?\'<span class="pef-public-seller-link">\'+architectureLogo:\'\'}<span class="pef-seller-inline-name">${escapeHTML(attribution)}</span>${architectureLogo?\'</span>\':\'\'}</div>`')
    .replace(profileItem, () => profileItem.replace('index:0,', 'index:0,profileViewer:true,'))
    .replace(captionHeight, () => "if(!item)continue;const height=Math.ceil(entry.target.getBoundingClientRect().height);if(item.hasAttribute('data-pef-architecture')&&(!height||feed.parentElement.hasAttribute('data-pef-architecture-immersive')))continue;item.style.setProperty('--pef-caption-height',height+'px')")
    .replace('function position(img){\n  if(img.dataset.pefFramed)return;', `function position(img){

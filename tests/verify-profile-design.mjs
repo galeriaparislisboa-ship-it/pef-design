@@ -74,6 +74,8 @@ async function main() {
   }
   assert.ok(home.body.includes('isArchitecture&&!x.profileViewer?pefFeedAvatarMarkup(x.sellerId,x.sellerLogoPage)'),
     'Le logo de profil doit être repris dans le cartouche des posts Architecture du feed.');
+  assert.ok(home.body.includes('architectureLogo?\'<span class="pef-public-seller-link">\'+architectureLogo'),
+    'Le logo Architecture doit utiliser le même alignement que les autres logos du feed.');
   assert.ok(!profilePreview.body.includes('const phoneLandscape = matchMedia('),
     'Le mode plein écran du feed ne doit pas se déclencher sur un profil partagé.');
   for (const html of [home.body, profilePreview.body, preview.body]) {
