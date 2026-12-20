@@ -66,12 +66,17 @@ async function main() {
   assert.match(profilePreview.body, /renderPEFPublicSeller\(profile\.id,/);
   assert.match(profilePreview.body, /pefOpenProfileExploreCard\(item\.id,/);
   for (const html of [home.body, preview.body]) {
-    assert.ok(html.includes('id="pef-architecture-landscape-feed"'), 'Le feed Architecture doit proposer le diaporama paysage.');
-    assert.ok(html.includes("activeCategory === 'Architecture' && !feed.classList.contains('hidden')"),
-      'Le mode plein écran doit être réservé au feed Architecture.');
+    assert.ok(html.includes('id="pef-architecture-landscape-feed"'), 'Le feed doit proposer le diaporama paysage.');
+    assert.match(html, /supportsLandscape = \(\) => activeCategory === 'All' \|\| activeCategory === 'Architecture'/,
+      'Le feed général et Architecture doivent partager le plein écran en paysage.');
+    assert.match(html, /\[data-pef-feed-immersive\]>#feed\.feed>\.item>\.caption\s*\{[^}]*visibility:hidden!important/,
+      'Le plein écran masque la légende de toutes les publications dans ces deux feeds.');
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
-      'Le retour en portrait doit restaurer la légende des posts Architecture sans agrandir le texte.');
+      'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
   }
+  assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())')
+    && home.body.includes('if (event.persisted) pefScheduleFeedRestart();'),
+  'Le feed général doit privilégier les publications récentes et varier à la reprise de l’application.');
   assert.match(home.body, /const architectureProfile = isArchitecture && !x\.profileViewer && Boolean\(x\.sellerId\)/,
     'Les posts Architecture du feed associés à un studio doivent reprendre sa ligne de profil.');
   assert.match(home.body, /:architectureProfile\|\|!isArchitecture&&x\.sellerId&&[^\n]*pef-public-seller-link[^\n]*pefFeedAvatarMarkup\(x\.sellerId,x\.sellerLogoPage\)[^\n]*pef-seller-inline-name/,
