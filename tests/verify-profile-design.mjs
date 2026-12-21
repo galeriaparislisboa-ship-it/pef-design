@@ -77,6 +77,10 @@ async function main() {
       'Le picto de rotation doit être visible uniquement sur téléphone en portrait.');
     assert.ok(html.includes('rotateHint.hidden = !canRotate || next;'),
       'Le picto doit disparaître lorsque le plein écran est actif ou indisponible.');
+    assert.match(html, /#feed\.feed>\.item>\.side>\.sound-toggle\.pef-sounds-original-hidden\s*\{\s*display:none!important/,
+      'Le feed ne doit afficher que la commande de la bande-son quand elle remplace le son vidéo.');
+    assert.match(html, /#feed\.feed>\.item\[data-pef-photo-framing="landscape-backdrop"\][^{}]*\[data-pef-landscape\][^{}]*\{[^}]*--pef-landscape-reserve[^}]*object-position:center bottom!important/,
+      'En portrait, les photos paysage cadrées doivent se placer au-dessus du cartouche.');
   }
   assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())'),
     'Le feed général doit privilégier les publications récentes.');
