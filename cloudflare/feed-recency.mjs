@@ -24,35 +24,15 @@ export function pefPromoteRecentFeed(rows, now) {
  return ranked;
 }
 
-const restartOnResume = `let pefFeedWasHidden = false;
-let pefFeedRestartFrame = 0;
-function pefScheduleFeedRestart() {
- if (pefFeedRestartFrame) return;
- pefFeedRestartFrame = requestAnimationFrame(() => {
-  pefFeedRestartFrame = 0;
-  const feed = document.getElementById('feed');
-  if (document.hidden || !feed || feed.classList.contains('hidden')) return;
-  pefRestartExploreFeed();
-  pefLoadCloudflareFeed(false, true).catch(console.warn);
- });
-}
-document.addEventListener('visibilitychange', () => {
- if (document.hidden) {
-  pefFeedWasHidden = true;
- } else if (pefFeedWasHidden) {
-  pefFeedWasHidden = false;
-  pefScheduleFeedRestart();
- }
-});
-window.addEventListener('pageshow', event => {
- if (event.persisted) pefScheduleFeedRestart();
+const refreshOnResume = `window.addEventListener('pageshow', event => {
+ if (event.persisted && !document.hidden) pefLoadCloudflareFeed(false, true).catch(console.warn);
 });
 `;
 
 export function applyFeedRecency(html) {
- const helpers = pefPublicationTime.toString() + '\n' + pefPromoteRecentFeed.toString() + '\n' + restartOnResume;
+ const helpers = pefPublicationTime.toString() + '\n' + pefPromoteRecentFeed.toString() + '\n' + refreshOnResume;
  const existing = /let pefRecentFeedRotation=0,pefRecentFeedCount=0;[\s\S]*?(?=function orderedFeed\(\)\{)/;
- if (html.includes('function pefScheduleFeedRestart()')) return html;
+ if (html.includes('if (event.persisted && !document.hidden) pefLoadCloudflareFeed(false, true)')) return html;
  const source = existing.test(html)
    ? html.replace(existing, () => helpers)
    : html.replace('function orderedFeed(){', () => helpers + 'function orderedFeed(){');
@@ -62,3 +42,4 @@ export function applyFeedRecency(html) {
    .replaceAll('reshuffleFeedAfterSignIn(', 'pefRestartExploreFeed(')
    .replace(/  pefFeedPositionId=null;\n(?:  if\(pefRecentFeedCount>2\)\{pefRecentFeedRotation\+=2;render\(\)\}\n)?  feed.scrollTo\(\{top:0,behavior:'instant'\}\);/, '  pefRestartExploreFeed();');
 }
+
