@@ -1,6 +1,6 @@
 const phoneLandscape = '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px)';
 const phonePortrait = '(orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 600px)';
-const rotatePhoneIcon = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="7" height="13" rx="1.5"/><path d="M6.5 17.5h1M13 13h6.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H13M18.5 16v1M11 3a7 7 0 0 1 8 6m-3-1 3.2 1.5L21 6.5"/></svg>');
+const rotatePhoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="7" width="7" height="13" rx="1.5"/><path d="M6.5 17.5h1M13 13h6.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H13M18.5 16v1M11 3a7 7 0 0 1 8 6m-3-1 3.2 1.5L21 6.5"/></svg>';
 
 const style = `<style id="pef-architecture-landscape-feed">
 @media ${phonePortrait}, ${phoneLandscape} {
@@ -9,11 +9,6 @@ const style = `<style id="pef-architecture-landscape-feed">
 .app[data-pef-feed-restoring]>#feed.feed>.item>.caption { visibility:hidden!important; }
 #feed.feed>.item>.side>.sound-toggle.pef-sounds-original-hidden { display:none!important; }
 @media ${phonePortrait} {
- #feed.feed>.item>.side>button[data-pef-rotate-control] { font-size:0!important; }
- #feed.feed>.item>.side>button[data-pef-rotate-control]::after {
-   content:"";width:25px;height:25px;flex:none;
-   background:url("data:image/svg+xml,${rotatePhoneIcon}") center/contain no-repeat;
- }
  #feed.feed[data-pef-portrait-crop]>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-carousel>.pef-photo-slide[data-pef-landscape]>img {
    padding:0 0 var(--pef-nav-overlap,0px)!important;
    object-fit:cover!important;
@@ -79,6 +74,8 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
    button.toggleAttribute('data-pef-rotate-control', next);
    button.setAttribute('aria-label', label);
    button.title = label;
+   if (next) button.innerHTML = '${rotatePhoneIcon}';
+   else button.textContent = '⚑';
   }
  }
 
