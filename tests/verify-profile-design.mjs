@@ -10,7 +10,7 @@ const checks = [
   ['Cartouche des vignettes en bas de l’image', /#sellerPublic \.pef-public-image-caption\s*\{[^}]*bottom:\s*0[^}]*background:\s*linear-gradient\(/],
   ['Titre et descriptif dans la grille publique', /<div class="pef-public-image-caption"><span class="pef-public-object-name">[^\n]*?<span class="pef-public-object-description">/],
   ['Grille Architecture sans prix', /x\.category\s*===\s*['"]Architecture['"]\s*\?\s*''\s*:\s*`<span class="pef-public-price-status">/],
-  ['Profil ouvert dans le même rendu qu’Explore', [/if\s*\(inSeller\)\s*return pefOpenProfileExploreCard\(/, /feed\.innerHTML\s*=\s*pefExploreCard\(item\)/, /listings\.map\(pefExploreCard\)/]],
+  ['Profil ouvert dans le même rendu qu’Explore', [/if\s*\(inSeller\)\s*return pefOpenProfileExploreCard\(/, /feed\.innerHTML\s*=\s*pefExploreCard\(item\)/, /(?:listings|visibleFeedCards)\.map\(pefExploreCard\)/]],
   ['Photo et cartouche partagent les styles du feed', [/:is\(#feed,#pefProfileExploreFeed\)[^{]*\.pef-photo-carousel[^{}]*\{/, /\.caption\s*\{[^}]*background:\s*linear-gradient\([^}]*border-radius:\s*12px/]],
   ['Le post remplit le viewport sur le profil', [/#pefProfileExploreOverlay\s*\{[^}]*position:\s*fixed[^}]*inset:\s*0/, /visualViewport\?\.height\s*\|\|\s*innerHeight/]],
   ['Les pictos blancs restent alignés à gauche', [/\.feed \.item \.side\s*\{[^}]*left:\s*\d+px[^}]*right:\s*auto[^}]*flex-direction:\s*column/, /:is\(#feed,#pefProfileExploreFeed\)[^{}]*\.side>button:not\(\.offer-coin-button\)\s*\{[^}]*color:\s*#fff[^}]*border:\s*2px solid #fff/]],
@@ -74,9 +74,14 @@ async function main() {
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
   }
-  assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())')
-    && home.body.includes('if (event.persisted) pefScheduleFeedRestart();'),
-  'Le feed général doit privilégier les publications récentes et varier à la reprise de l’application.');
+  assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())'),
+    'Le feed général doit privilégier les publications récentes.');
+  assert.match(home.body, /const pefFeedBatchSize = 8;[\s\S]*?function pefAppendFeedCards\(\)/,
+    'Le feed mobile doit afficher les publications par lots.');
+  assert.match(home.body, /if \(event.persisted && !document.hidden\) pefLoadCloudflareFeed\(false, true\)/,
+    'La reprise doit actualiser les données en conservant le feed si le contenu est identique.');
+  assert.ok(!home.body.includes('function pefScheduleFeedRestart()'),
+    'La remise au premier plan ne doit pas reconstruire le feed systématiquement.');
   assert.match(home.body, /const architectureProfile = isArchitecture && !x\.profileViewer && Boolean\(x\.sellerId\)/,
     'Les posts Architecture du feed associés à un studio doivent reprendre sa ligne de profil.');
   assert.match(home.body, /:architectureProfile\|\|!isArchitecture&&x\.sellerId&&[^\n]*pef-public-seller-link[^\n]*pefFeedAvatarMarkup\(x\.sellerId,x\.sellerLogoPage\)[^\n]*pef-seller-inline-name/,
