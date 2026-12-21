@@ -73,6 +73,10 @@ async function main() {
       'Le plein écran masque la légende de toutes les publications dans ces deux feeds.');
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
+    assert.match(html, /@media \(orientation: portrait\)[^{]+\{\s*\.app > \.pef-feed-rotate-hint:not\(\[hidden\]\)/,
+      'Le picto de rotation doit être visible uniquement sur téléphone en portrait.');
+    assert.ok(html.includes('rotateHint.hidden = !canRotate || next;'),
+      'Le picto doit disparaître lorsque le plein écran est actif ou indisponible.');
   }
   assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())'),
     'Le feed général doit privilégier les publications récentes.');
