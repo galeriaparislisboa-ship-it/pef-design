@@ -78,6 +78,8 @@ async function main() {
     'Le feed général doit privilégier les publications récentes.');
   assert.match(home.body, /const pefFeedBatchSize = 8;[\s\S]*?function pefAppendFeedCards\(\)/,
     'Le feed mobile doit afficher les publications par lots.');
+  assert.ok(home.body.includes("const initialVideos=[...feed.querySelectorAll('.item video')];"),
+    'L’initialisation des vidéos doit utiliser un tableau, comme les lots suivants.');
   assert.match(home.body, /if \(event.persisted && !document.hidden\) pefLoadCloudflareFeed\(false, true\)/,
     'La reprise doit actualiser les données en conservant le feed si le contenu est identique.');
   assert.ok(!home.body.includes('function pefScheduleFeedRestart()'),
