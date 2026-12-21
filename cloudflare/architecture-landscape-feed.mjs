@@ -7,6 +7,7 @@ const style = `<style id="pef-architecture-landscape-feed">
  #feed.feed>.item>.caption { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
 }
 .app[data-pef-feed-restoring]>#feed.feed>.item>.caption { visibility:hidden!important; }
+#feed.feed>.item>.side>.sound-toggle.pef-sounds-original-hidden { display:none!important; }
 .app > .pef-feed-rotate-hint { display:none; }
 @media ${phonePortrait} {
  .app > .pef-feed-rotate-hint:not([hidden]) {
@@ -16,6 +17,11 @@ const style = `<style id="pef-architecture-landscape-feed">
    pointer-events:none;
  }
  .pef-feed-rotate-hint svg { width:21px;height:21px; }
+ #feed.feed>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-slide[data-pef-landscape]>img {
+   box-sizing:border-box!important;
+   padding:0 0 min(calc(var(--pef-row-height,100dvh) - 1px),var(--pef-landscape-reserve,calc(var(--pef-caption-height,170px) + 100px + env(safe-area-inset-bottom,0px))))!important;
+   object-position:center bottom!important;
+ }
 }
 @media ${phoneLandscape} {
  .app[data-pef-feed-immersive]>:is(.top,#pefDiscovery,#categories,.nav) { display:none!important; }
@@ -48,7 +54,17 @@ const style = `<style id="pef-architecture-landscape-feed">
 }
 </style>`;
 
-const client = String.raw`(function pefAlignMobileFeed(){
+const client = String.raw`function pefMeasureFeedCaption(item, caption) {
+ const rect = caption.getBoundingClientRect();
+ const height = Math.ceil(rect.height);
+ if (!height) return;
+ item.style.setProperty('--pef-caption-height', height + 'px');
+ if (item.dataset.pefPhotoFraming === 'landscape-backdrop') {
+  const reserved = Math.max(0, Math.ceil(item.getBoundingClientRect().bottom - rect.top) + 10);
+  item.style.setProperty('--pef-landscape-reserve', reserved + 'px');
+ }
+}
+(function pefAlignMobileFeed(){
  const feed = document.getElementById('feed');
  const app = feed.parentElement;
  const headers = [document.getElementById('pefDiscovery'), document.querySelector('.app>.top')];
@@ -91,8 +107,7 @@ const client = String.raw`(function pefAlignMobileFeed(){
    if (carousel) carousel.scrollTo({ left: saved.slide * carousel.clientWidth, behavior: 'instant' });
    const caption = !immersive && saved.card.querySelector(':scope > .caption');
    if (caption) {
-    const height = Math.ceil(caption.getBoundingClientRect().height);
-    if (height) saved.card.style.setProperty('--pef-caption-height', height + 'px');
+    pefMeasureFeedCaption(saved.card, caption);
     caption.scrollTop = portraitCaptionScroll.get(saved.card) ?? 0;
    }
   };
@@ -186,7 +201,7 @@ export function applyArchitectureLandscapeFeed(path, source) {
  }
  return page
    .replace(profileItem, () => profileItem.replace('index:0,', 'index:0,profileViewer:true,'))
-   .replace(captionHeight, () => "if(!item)continue;const height=Math.ceil(entry.target.getBoundingClientRect().height);if(!height||feed.parentElement.hasAttribute('data-pef-feed-immersive'))continue;item.style.setProperty('--pef-caption-height',height+'px')")
+   .replace(captionHeight, () => "if(!item||feed.parentElement.hasAttribute('data-pef-feed-immersive'))continue;pefMeasureFeedCaption(item,entry.target)")
    .replace("v.style.setProperty('object-fit','cover','important');v.style.setProperty('transform','translate(-50%,-50%) rotate(", "v.style.setProperty('object-fit',v.closest('.app[data-pef-feed-immersive]>#feed')?'contain':'cover','important');v.style.setProperty('transform','translate(-50%,-50%) rotate(")
    .replace('function position(img){\n  if(img.dataset.pefFramed)return;', `function position(img){
   if(feed.parentElement?.hasAttribute('data-pef-feed-immersive')&&img.closest('#feed>.item')){
