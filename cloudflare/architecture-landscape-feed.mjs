@@ -1,6 +1,6 @@
 const phoneLandscape = '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px)';
 const phonePortrait = '(orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 600px)';
-const rotatePhoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="7" height="13" rx="1.5"/><path d="M6.5 17.5h1M13 13h6.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H13M18.5 16v1M11 3a7 7 0 0 1 8 6m-3-1 3.2 1.5L21 6.5"/></svg>';
+const rotatePhoneIcon = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="7" height="13" rx="1.5"/><path d="M6.5 17.5h1M13 13h6.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H13M18.5 16v1M11 3a7 7 0 0 1 8 6m-3-1 3.2 1.5L21 6.5"/></svg>');
 
 const style = `<style id="pef-architecture-landscape-feed">
 @media ${phonePortrait}, ${phoneLandscape} {
@@ -8,15 +8,12 @@ const style = `<style id="pef-architecture-landscape-feed">
 }
 .app[data-pef-feed-restoring]>#feed.feed>.item>.caption { visibility:hidden!important; }
 #feed.feed>.item>.side>.sound-toggle.pef-sounds-original-hidden { display:none!important; }
-.app > .pef-feed-rotate-hint { display:none; }
 @media ${phonePortrait} {
- .app > .pef-feed-rotate-hint:not([hidden]) {
-   position:fixed;right:max(12px,env(safe-area-inset-right,0px));z-index:4;
-   display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;
-   color:#fff;background:#111a;border:1px solid #fff9;border-radius:50%;
-   pointer-events:none;
+ #feed.feed>.item>.side>button[data-pef-rotate-control] { font-size:0!important; }
+ #feed.feed>.item>.side>button[data-pef-rotate-control]::after {
+   content:"";width:25px;height:25px;flex:none;
+   background:url("data:image/svg+xml,${rotatePhoneIcon}") center/contain no-repeat;
  }
- .pef-feed-rotate-hint svg { width:21px;height:21px; }
  #feed.feed>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-slide[data-pef-landscape]>img {
    box-sizing:border-box!important;
    padding:0 0 min(calc(var(--pef-row-height,100dvh) - 1px),var(--pef-landscape-reserve,calc(var(--pef-caption-height,170px) + 100px + env(safe-area-inset-bottom,0px))))!important;
@@ -69,17 +66,32 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
  const app = feed.parentElement;
  const headers = [document.getElementById('pefDiscovery'), document.querySelector('.app>.top')];
  const phoneLandscape = matchMedia('${phoneLandscape}');
- const rotateHint = document.createElement('span');
- rotateHint.className = 'pef-feed-rotate-hint';
- rotateHint.hidden = true;
- rotateHint.setAttribute('role','img');
- rotateHint.setAttribute('aria-label','Turn your phone sideways for full screen');
- rotateHint.innerHTML = '${rotatePhoneIcon}';
- feed.before(rotateHint);
+ const phonePortrait = matchMedia('${phonePortrait}');
  const portraitCaptionScroll = new WeakMap();
  let lastHeight = 0, lastWidth = 0, dragging = false, timer, restoreFrame = 0;
  let immersive = false, scene = null;
+ let rotateControlsActive = false;
  const supportsLandscape = () => activeCategory === 'All' || activeCategory === 'Architecture';
+ const rotateLabel = 'Turn your phone sideways for full screen';
+
+ function updateRotateControls(next) {
+  if (!next && !rotateControlsActive) return;
+  rotateControlsActive = next;
+  const selector = next ? '[data-pef-report-slot]:not([data-pef-rotate-control])' : '[data-pef-rotate-control]';
+  const label = next ? rotateLabel : 'Report this listing';
+  for (const button of feed.querySelectorAll(selector)) {
+   button.toggleAttribute('data-pef-rotate-control', next);
+   button.setAttribute('aria-label', label);
+   button.title = label;
+  }
+ }
+
+ feed.addEventListener('click', event => {
+  if (!event.target.closest('button[data-pef-rotate-control]')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  window.pefNotice('info', rotateLabel + '.');
+ }, true);
 
  function readScene() {
   const index = Math.round(feed.scrollTop / Math.max(1, lastHeight || feed.clientHeight));
@@ -124,7 +136,7 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
   const canRotate = supportsLandscape() && !feed.classList.contains('hidden')
    && Boolean(feed.querySelector(':scope > .item'));
   const next = phoneLandscape.matches && canRotate;
-  rotateHint.hidden = !canRotate || next;
+  updateRotateControls(canRotate && phonePortrait.matches);
   const changed = next !== immersive;
   const saved = changed && (scene?.card.parentElement === feed ? scene : readScene());
   immersive = next;
@@ -133,7 +145,6 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
   if (!feed.clientWidth) return;
 
   const top = immersive ? 0 : Math.max(...headers.map(el => el.getBoundingClientRect().bottom));
-  if (!rotateHint.hidden) rotateHint.style.top = (top + 10) + 'px';
   const height = Math.max(1, Math.round((window.visualViewport?.height || innerHeight) - top));
   const index = Math.round(feed.scrollTop / (lastHeight || feed.clientHeight || height));
   const resized = height !== lastHeight;
@@ -163,6 +174,7 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
  for (const el of headers) observer.observe(el);
  new MutationObserver(size).observe(feed, { attributeFilter: ['class'], childList: true });
  phoneLandscape.addEventListener('change', size);
+ phonePortrait.addEventListener('change', size);
  window.addEventListener('resize', size);
  window.visualViewport?.addEventListener('resize', size);
  size();
@@ -200,6 +212,7 @@ export function applyArchitectureLandscapeFeed(path, source) {
      .replace('.feed>.item[data-pef-architecture] .side{bottom:calc(var(--pef-caption-height,100px) + 77px', '.feed>.item[data-pef-architecture]:not(:has(>.caption .pef-public-seller-link)) .side{bottom:calc(var(--pef-caption-height,100px) + 77px');
  }
  return page
+   .replace('aria-label="Report this listing" title="Report this listing" onclick="pefReportListing(', 'data-pef-report-slot aria-label="Report this listing" title="Report this listing" onclick="pefReportListing(')
    .replace(profileItem, () => profileItem.replace('index:0,', 'index:0,profileViewer:true,'))
    .replace(captionHeight, () => "if(!item||feed.parentElement.hasAttribute('data-pef-feed-immersive'))continue;pefMeasureFeedCaption(item,entry.target)")
    .replace("v.style.setProperty('object-fit','cover','important');v.style.setProperty('transform','translate(-50%,-50%) rotate(", "v.style.setProperty('object-fit',v.closest('.app[data-pef-feed-immersive]>#feed')?'contain':'cover','important');v.style.setProperty('transform','translate(-50%,-50%) rotate(")
