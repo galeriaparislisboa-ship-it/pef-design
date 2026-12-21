@@ -70,7 +70,7 @@ export function applyFeedMediaBudget(html) {
    .replace(' setupActiveVideoPlayback();\n}\nfunction setupActiveVideoPlayback(){',
      ' if(reconnect)setupActiveVideoPlayback();\n else pefRegisterFeedVideos?.(videos);\n}\nfunction setupActiveVideoPlayback(){')
    .replace("const videos=[...feed.querySelectorAll('.item video')];\n if(!videos.length)return;",
-     "const initialVideos=feed.querySelectorAll('.item video');\n const signal=feedPlaybackAbort.signal;\n const videos=[];")
+     "const initialVideos=[...feed.querySelectorAll('.item video')];\n const signal=feedPlaybackAbort.signal;\n const videos=[];")
    .replace(' videos.forEach(v=>{\n  v.pause();v.autoplay=false;',
      ' const configure = incoming => {\n incoming.forEach(v=>{\n  v.pause();v.autoplay=false;')
    .replace(" videos.filter(v=>v.classList.contains('pef-video-only')).forEach(v=>{",
