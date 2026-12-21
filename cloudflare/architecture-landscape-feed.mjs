@@ -1,11 +1,22 @@
 const phoneLandscape = '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px)';
 const phonePortrait = '(orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 600px)';
+const rotatePhoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="7" height="13" rx="1.5"/><path d="M6.5 17.5h1M13 13h6.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H13M18.5 16v1M11 3a7 7 0 0 1 8 6m-3-1 3.2 1.5L21 6.5"/></svg>';
 
 const style = `<style id="pef-architecture-landscape-feed">
 @media ${phonePortrait}, ${phoneLandscape} {
  #feed.feed>.item>.caption { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
 }
 .app[data-pef-feed-restoring]>#feed.feed>.item>.caption { visibility:hidden!important; }
+.app > .pef-feed-rotate-hint { display:none; }
+@media ${phonePortrait} {
+ .app > .pef-feed-rotate-hint:not([hidden]) {
+   position:fixed;right:max(12px,env(safe-area-inset-right,0px));z-index:4;
+   display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;
+   color:#fff;background:#111a;border:1px solid #fff9;border-radius:50%;
+   pointer-events:none;
+ }
+ .pef-feed-rotate-hint svg { width:21px;height:21px; }
+}
 @media ${phoneLandscape} {
  .app[data-pef-feed-immersive]>:is(.top,#pefDiscovery,#categories,.nav) { display:none!important; }
  .app[data-pef-feed-immersive]>#feed.feed {
@@ -42,6 +53,13 @@ const client = String.raw`(function pefAlignMobileFeed(){
  const app = feed.parentElement;
  const headers = [document.getElementById('pefDiscovery'), document.querySelector('.app>.top')];
  const phoneLandscape = matchMedia('${phoneLandscape}');
+ const rotateHint = document.createElement('span');
+ rotateHint.className = 'pef-feed-rotate-hint';
+ rotateHint.hidden = true;
+ rotateHint.setAttribute('role','img');
+ rotateHint.setAttribute('aria-label','Turn your phone sideways for full screen');
+ rotateHint.innerHTML = '${rotatePhoneIcon}';
+ feed.before(rotateHint);
  const portraitCaptionScroll = new WeakMap();
  let lastHeight = 0, lastWidth = 0, dragging = false, timer, restoreFrame = 0;
  let immersive = false, scene = null;
@@ -88,8 +106,10 @@ const client = String.raw`(function pefAlignMobileFeed(){
  }
 
  function size() {
-  const next = phoneLandscape.matches && supportsLandscape() && !feed.classList.contains('hidden')
+  const canRotate = supportsLandscape() && !feed.classList.contains('hidden')
    && Boolean(feed.querySelector(':scope > .item'));
+  const next = phoneLandscape.matches && canRotate;
+  rotateHint.hidden = !canRotate || next;
   const changed = next !== immersive;
   const saved = changed && (scene?.card.parentElement === feed ? scene : readScene());
   immersive = next;
@@ -98,6 +118,7 @@ const client = String.raw`(function pefAlignMobileFeed(){
   if (!feed.clientWidth) return;
 
   const top = immersive ? 0 : Math.max(...headers.map(el => el.getBoundingClientRect().bottom));
+  if (!rotateHint.hidden) rotateHint.style.top = (top + 10) + 'px';
   const height = Math.max(1, Math.round((window.visualViewport?.height || innerHeight) - top));
   const index = Math.round(feed.scrollTop / (lastHeight || feed.clientHeight || height));
   const resized = height !== lastHeight;
