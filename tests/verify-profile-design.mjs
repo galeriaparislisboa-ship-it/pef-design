@@ -73,8 +73,8 @@ async function main() {
       'Le plein écran masque la légende de toutes les publications dans ces deux feeds.');
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
-    assert.match(html, /@media \(orientation: portrait\)[^{]+\{\s*#feed\.feed>\.item>\.side>button\[data-pef-rotate-control\]/,
-      'Le picto de rotation doit utiliser un bouton de la colonne de gauche, uniquement en portrait.');
+    assert.match(html, /if \(next\) button\.innerHTML = '<svg [^\n]*<rect [^\n]*<\/svg>';\s*else button\.textContent = '⚑';/,
+      'Le picto de rotation doit être un SVG intégré au bouton et restaurer le drapeau hors du mode portrait.');
     assert.ok(html.includes('const portrait = canRotate && phonePortrait.matches;')
       && html.includes('updateRotateControls(portrait);')
       && html.includes('data-pef-report-slot aria-label="Report this listing"'),
