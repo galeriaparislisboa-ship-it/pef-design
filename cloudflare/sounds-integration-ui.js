@@ -20,6 +20,7 @@ function closeAudio(a){
   a.element.removeAttribute('src');
   a.element.load();
   a.element.remove();
+  a.cleanup();
   return;
  }
  try{a.source?.stop()}catch{}
@@ -57,26 +58,69 @@ function playPhotoTrack(host,t,config,button,token){
  player.muted=config.music===0;
  try{player.volume=config.music/100}catch{}
  player.src=base+'/audio/'+t.id+'.mp3';
- active={element:player};
+ const session=navigator.audioSession;
+ const previousType=session?.type;
+ try{if(previousType&&previousType!=='playback')session.type='playback'}catch{}
+ let startupTimer,retryTimer,startedAt,attempt=0,retried=false;
+ active={element:player,cleanup(){
+  clearTimeout(startupTimer);
+  clearTimeout(retryTimer);
+  try{if(previousType&&session.type==='playback'&&previousType!=='playback')session.type=previousType}catch{}
+ }};
  host.append(player);
 
+ const isCurrent=()=>token===activeToken&&!document.hidden&&host.isConnected;
  const finish=()=>{if(token===activeToken)stop()};
- const fail=()=>{
+ const fail=message=>{
   if(token!==activeToken)return;
   stop();
   musicState(button,false,'Retry music');
+  window.pefNotice?.('info',message);
  };
- player.addEventListener('ended',finish,{once:true});
- player.addEventListener('pause',finish,{once:true});
- player.addEventListener('error',fail,{once:true});
- player.play().then(()=>{
-  if(token!==activeToken)return;
-  const deadline=performance.now()/1000+duration;
+ const interrupted='Audio was interrupted at startup. Tap the sound button to try again.';
+ const markPlaying=()=>{
+  clearTimeout(startupTimer);
+  clearTimeout(retryTimer);
+  retryTimer=null;
   musicState(button,true);
-  activeTimer=setInterval(()=>{
-   if(document.hidden||!host.isConnected||performance.now()/1000>=deadline)finish();
-  },250);
- }).catch(fail);
+  if(startedAt===undefined){
+   startedAt=performance.now();
+   activeTimer=setInterval(()=>{
+    if(!isCurrent()||performance.now()-startedAt>=duration*1000)finish();
+   },250);
+  }
+ };
+ const retry=()=>{
+  if(!isCurrent()||retryTimer)return;
+  if(retried){fail(interrupted);return}
+  retried=true;
+  musicState(button,true,'Loading music');
+  retryTimer=setTimeout(()=>{
+   retryTimer=null;
+   if(isCurrent())start();
+  },400);
+ };
+ function start(){
+  const request=++attempt;
+  player.play().then(()=>{
+   if(!isCurrent()||request!==attempt)return;
+   if(player.paused)retry();
+   else markPlaying();
+  }).catch(error=>{
+   if(!isCurrent()||request!==attempt)return;
+   if(error.name==='AbortError')retry();
+   else fail('Unable to start audio. Tap the sound button to try again.');
+  });
+ }
+ player.addEventListener('ended',finish,{once:true});
+ player.addEventListener('pause',()=>{
+  if(!isCurrent())return;
+  if(startedAt===undefined||(performance.now()-startedAt<3000&&player.currentTime<0.5))retry();
+  else finish();
+ });
+ player.addEventListener('error',()=>fail('The audio could not be loaded. Tap the sound button to try again.'),{once:true});
+ startupTimer=setTimeout(()=>fail(interrupted),12000);
+ start();
 }
 
 function play(host,t,config,button){
@@ -211,7 +255,19 @@ function init(){mountPicker();const style=el('style');if(pageNonce)style.nonce=p
 .pef-sounds-original-hidden{display:none!important}.pef-sounds-post-button svg{width:24px;height:24px}.pef-sounds-post-button{color:inherit!important;background:transparent!important;border:0!important;font-size:12px!important;font-weight:600;min-width:44px;min-height:44px;white-space:nowrap;line-height:1!important;letter-spacing:-.03em}.pef-sounds-post-credit{font-size:10px!important;line-height:1.25;margin-top:5px;max-width:100%;overflow-wrap:anywhere}.pef-sounds-post-credit a{color:inherit}.pef-sounds-credit{color:inherit}
 `;document.head.append(style);
  observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true});for(const id of ['feed','sellerPublic']){const target=document.getElementById(id);if(target)observer.observe(target,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}
- const feed=document.getElementById('feed');feed?.addEventListener('scroll',()=>{schedule();if(activeHost?.matches('#feed .item')){const a=activeHost.getBoundingClientRect(),b=feed.getBoundingClientRect();if(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<Math.min(a.height,b.height)*.5)stop()}},{passive:true});
+ const feed=document.getElementById('feed');
+ let scrollTimer;
+ feed?.addEventListener('scroll',()=>{
+  schedule();
+  if(!activeHost?.matches('#feed .item'))return;
+  clearTimeout(scrollTimer);
+  const host=activeHost, token=activeToken;
+  scrollTimer=setTimeout(()=>{
+   if(token!==activeToken)return;
+   const card=host.getBoundingClientRect(), viewport=feed.getBoundingClientRect();
+   if(Math.min(card.bottom,viewport.bottom)-Math.max(card.top,viewport.top)<Math.min(card.height,viewport.height)*.5)stop();
+  },180);
+ },{passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();stopPreview()}else schedule()});
  document.addEventListener('click',e=>{if(e.target.closest('.sound-toggle,.pef-object-feed-actions button:not(.pef-sounds-post-button),.nav button'))stop();if(e.target.closest('.nav button'))stopPreview()},true);
  document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO'&&activeHost?.contains(e.target))mixVideos()},true);schedule()
