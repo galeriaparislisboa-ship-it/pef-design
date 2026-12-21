@@ -14,11 +14,12 @@ const style = `<style id="pef-architecture-landscape-feed">
    content:"";width:25px;height:25px;flex:none;
    background:url("data:image/svg+xml,${rotatePhoneIcon}") center/contain no-repeat;
  }
- #feed.feed>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-slide[data-pef-landscape]>img {
-   box-sizing:border-box!important;
-   padding:0 0 min(calc(var(--pef-row-height,100dvh) - 1px),var(--pef-landscape-reserve,calc(var(--pef-caption-height,170px) + 100px + env(safe-area-inset-bottom,0px))))!important;
-   object-position:center bottom!important;
+ #feed.feed[data-pef-portrait-crop]>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-carousel>.pef-photo-slide[data-pef-landscape]>img {
+   padding:0 0 var(--pef-nav-overlap,0px)!important;
+   object-fit:cover!important;
+   object-position:center!important;
  }
+ #feed.feed[data-pef-portrait-crop]>.item[data-pef-photo-framing="landscape-backdrop"] .pef-photo-carousel>.pef-photo-slide[data-pef-landscape]>.pef-photo-blur { display:none!important; }
 }
 @media ${phoneLandscape} {
  .app[data-pef-feed-immersive]>:is(.top,#pefDiscovery,#categories,.nav) { display:none!important; }
@@ -31,6 +32,7 @@ const style = `<style id="pef-architecture-landscape-feed">
  .app[data-pef-feed-immersive]>#feed.feed>.item::after,
  .app[data-pef-feed-immersive]>#feed.feed>.item>:is(.side,.pef-photo-dots,.pef-smart-backdrop,.pef-seller-top,.placeholder),
  .app[data-pef-feed-immersive]>#feed.feed .item :is(.video-loading,.pef-video-loading,.pef-video-slide button,.pef-photo-blur),
+ .app[data-pef-feed-immersive]>#feed.feed>.item[data-pef-photo-framing] .pef-photo-slide[data-pef-landscape]>.pef-photo-blur,
  .app[data-pef-feed-immersive]>#feed.feed .item .pef-video-slide::before { display:none!important; }
  .app[data-pef-feed-immersive]>#feed.feed>.item>.caption {
    display:block!important;visibility:hidden!important;pointer-events:none!important;
@@ -52,14 +54,8 @@ const style = `<style id="pef-architecture-landscape-feed">
 </style>`;
 
 const client = String.raw`function pefMeasureFeedCaption(item, caption) {
- const rect = caption.getBoundingClientRect();
- const height = Math.ceil(rect.height);
- if (!height) return;
- item.style.setProperty('--pef-caption-height', height + 'px');
- if (item.dataset.pefPhotoFraming === 'landscape-backdrop') {
-  const reserved = Math.max(0, Math.ceil(item.getBoundingClientRect().bottom - rect.top) + 10);
-  item.style.setProperty('--pef-landscape-reserve', reserved + 'px');
- }
+ const height = Math.ceil(caption.getBoundingClientRect().height);
+ if (height) item.style.setProperty('--pef-caption-height', height + 'px');
 }
 (function pefAlignMobileFeed(){
  const feed = document.getElementById('feed');
@@ -136,7 +132,9 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
   const canRotate = supportsLandscape() && !feed.classList.contains('hidden')
    && Boolean(feed.querySelector(':scope > .item'));
   const next = phoneLandscape.matches && canRotate;
-  updateRotateControls(canRotate && phonePortrait.matches);
+  const portrait = canRotate && phonePortrait.matches;
+  feed.toggleAttribute('data-pef-portrait-crop', portrait);
+  updateRotateControls(portrait);
   const changed = next !== immersive;
   const saved = changed && (scene?.card.parentElement === feed ? scene : readScene());
   immersive = next;
