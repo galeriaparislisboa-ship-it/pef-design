@@ -55,7 +55,7 @@ export function applyFeedRecency(html) {
    .replace(/^ const stamp=x=>Date\.parse[^\n]*;$/m, ' const stamp=pefPublicationTime;')
    .replace(/const listings=(?:pefRecentFeedOrder\()?orderedFeed\(\)\)?;pefPrioritizeShared\(listings\);/, 'const listings=pefPromoteRecentFeed(orderedFeed(),Date.now());pefPrioritizeShared(listings);')
    .replaceAll('reshuffleFeedAfterSignIn(', 'pefRestartExploreFeed(')
-   .replace("pefFirstPassActive.clear();pefFeedPositionId=null;feed.scrollTop=0;if(!feed.children.length){render()}else{if(!playbackObserver)setupActiveVideoPlayback();requestAnimationFrame(pefCheckInfiniteFeed)}", "pefFirstPassActive.clear();pefRestartExploreFeed();requestAnimationFrame(pefCheckInfiniteFeed)")
+   .replace("pefFirstPassActive.clear();pefFeedPositionId=null;feed.scrollTop=0;if(!feed.children.length){render()}else{if(!playbackObserver)setupActiveVideoPlayback();requestAnimationFrame(pefCheckInfiniteFeed)}", "pefFirstPassActive.clear();pefRestartExploreFeed();requestAnimationFrame(pefCheckInfiniteFeed);")
    .replace(/  pefFeedPositionId=null;\n(?:  if\(pefRecentFeedCount>2\)\{pefRecentFeedRotation\+=2;render\(\)\}\n)?  feed.scrollTo\(\{top:0,behavior:'instant'\}\);/, '  pefRestartExploreFeed();');
 }
 
