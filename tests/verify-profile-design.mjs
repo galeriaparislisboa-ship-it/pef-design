@@ -75,13 +75,16 @@ async function main() {
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
     assert.match(html, /@media \(orientation: portrait\)[^{]+\{\s*#feed\.feed>\.item>\.side>button\[data-pef-rotate-control\]/,
       'Le picto de rotation doit utiliser un bouton de la colonne de gauche, uniquement en portrait.');
-    assert.ok(html.includes('updateRotateControls(canRotate && phonePortrait.matches);')
+    assert.ok(html.includes('const portrait = canRotate && phonePortrait.matches;')
+      && html.includes('updateRotateControls(portrait);')
       && html.includes('data-pef-report-slot aria-label="Report this listing"'),
     'Le picto doit remplacer le drapeau seulement si la rotation est disponible.');
     assert.match(html, /#feed\.feed>\.item>\.side>\.sound-toggle\.pef-sounds-original-hidden\s*\{\s*display:none!important/,
       'Le feed ne doit afficher que la commande de la bande-son quand elle remplace le son vidéo.');
-    assert.match(html, /#feed\.feed>\.item\[data-pef-photo-framing="landscape-backdrop"\][^{}]*\[data-pef-landscape\][^{}]*\{[^}]*--pef-landscape-reserve[^}]*object-position:center bottom!important/,
-      'En portrait, les photos paysage cadrées doivent se placer au-dessus du cartouche.');
+    assert.match(html, /#feed\.feed\[data-pef-portrait-crop\][^{}]*\[data-pef-landscape\]>img\s*\{[^}]*object-fit:cover!important/,
+      'En portrait, les photos paysage doivent remplir le cadre vertical.');
+    assert.match(html, /\[data-pef-feed-immersive\]>#feed\.feed>\.item\s+:is\(\.pef-photo-slide>img,\.inspiration-image,video\)\s*\{[^}]*object-fit:contain!important/,
+      'Le plein écran paysage doit afficher la totalité de l’image.');
   }
   assert.ok(home.body.includes('pefPromoteRecentFeed(orderedFeed(),Date.now())'),
     'Le feed général doit privilégier les publications récentes.');
