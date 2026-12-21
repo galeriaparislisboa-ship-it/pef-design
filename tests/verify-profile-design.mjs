@@ -73,10 +73,11 @@ async function main() {
       'Le plein écran masque la légende de toutes les publications dans ces deux feeds.');
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
-    assert.match(html, /@media \(orientation: portrait\)[^{]+\{\s*\.app > \.pef-feed-rotate-hint:not\(\[hidden\]\)/,
-      'Le picto de rotation doit être visible uniquement sur téléphone en portrait.');
-    assert.ok(html.includes('rotateHint.hidden = !canRotate || next;'),
-      'Le picto doit disparaître lorsque le plein écran est actif ou indisponible.');
+    assert.match(html, /@media \(orientation: portrait\)[^{]+\{\s*#feed\.feed>\.item>\.side>button\[data-pef-rotate-control\]/,
+      'Le picto de rotation doit utiliser un bouton de la colonne de gauche, uniquement en portrait.');
+    assert.ok(html.includes('updateRotateControls(canRotate && phonePortrait.matches);')
+      && html.includes('data-pef-report-slot aria-label="Report this listing"'),
+    'Le picto doit remplacer le drapeau seulement si la rotation est disponible.');
     assert.match(html, /#feed\.feed>\.item>\.side>\.sound-toggle\.pef-sounds-original-hidden\s*\{\s*display:none!important/,
       'Le feed ne doit afficher que la commande de la bande-son quand elle remplace le son vidéo.');
     assert.match(html, /#feed\.feed>\.item\[data-pef-photo-framing="landscape-backdrop"\][^{}]*\[data-pef-landscape\][^{}]*\{[^}]*--pef-landscape-reserve[^}]*object-position:center bottom!important/,
