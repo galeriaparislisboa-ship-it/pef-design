@@ -1,5 +1,6 @@
 (()=>{'use strict';
 if(window.pefSoundsIntegration)return;window.pefSoundsIntegration=true;
+const pageNonce=document.currentScript?.nonce;
 const base='/sounds', tracksById=new Map(), lookupCache=new Map(), pendingIds=new Set();
 let catalogPromise,preview,active,activeHost,activeControl,mutedVideos=new Map(),observer,scheduled=false,fetching=false;
 const validTrack=id=>/^ps-(?:00[1-9]|0[1-9][0-9]|1[0-4][0-9]|150)$/.test(id||'');
@@ -12,9 +13,27 @@ const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number.isFinite(Number(v))?Nu
 const readConfig=v=>{if(validTrack(v))return {id:v,start:0,original:0,music:55,version:0};try{const p=typeof v==='string'?JSON.parse(v):v;if(validTrack(p?.id))return {id:p.id,start:clamp(p.start,0,20),original:clamp(p.original,0,100),music:clamp(p.music??55,0,100),version:p.version===1?1:0}}catch{}return null};
 const fmt=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
 let previewToken=0,activeToken=0,activeTimer=null,lastVideo=null,activeConfig=null,activeStart=0,activeDeadline=0,activeLoop=0;
-function closeAudio(a){if(!a)return;try{a.source?.stop()}catch{}try{a.ctx?.close().catch(()=>{})}catch{}}
+function closeAudio(a){
+ if(!a)return;
+ if(a.element){
+  a.element.pause();
+  a.element.removeAttribute('src');
+  a.element.load();
+  a.element.remove();
+  return;
+ }
+ try{a.source?.stop()}catch{}
+ try{a.ctx?.close().catch(()=>{})}catch{}
+}
 function stopPreview(){previewToken++;closeAudio(preview);preview=null;document.querySelectorAll('#pefSoundsPicker [data-preview]').forEach(b=>{b.setAttribute('aria-pressed','false');b.textContent=b.dataset.label})}
-function stop(){activeToken++;clearInterval(activeTimer);activeTimer=null;closeAudio(active);active=null;if(activeControl){activeControl.setAttribute('aria-pressed','false');activeControl.textContent='♪ Play'}for(const [v,old] of mutedVideos)if(v.isConnected){v.muted=old.muted;try{v.volume=old.volume}catch{}}mutedVideos.clear();activeHost=null;activeControl=null;activeConfig=null;lastVideo=null}
+
+const musicIcon=(playing)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="'+(playing?'M16 9a5 5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12':'m17 9 5 6m0-6-5 6')+'"/></svg>';
+function musicState(button,playing,label){
+ button.setAttribute('aria-pressed',String(playing));
+ button.setAttribute('aria-label',(label||(playing?'Pause music':'Play music'))+': '+button.dataset.trackLabel);
+ button.innerHTML=musicIcon(playing);
+}
+function stop(){activeToken++;clearInterval(activeTimer);activeTimer=null;closeAudio(active);active=null;if(activeControl){musicState(activeControl,false)}for(const [v,old] of mutedVideos)if(v.isConnected){v.muted=old.muted;try{v.volume=old.volume}catch{}}mutedVideos.clear();activeHost=null;activeControl=null;activeConfig=null;lastVideo=null}
 function newContext(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Audio unavailable');const ctx=new C();ctx.resume().catch(()=>{});return ctx}
 async function loadBuffer(ctx,id){const r=await fetch(base+'/audio/'+id+'.mp3');if(!r.ok)throw Error('Audio unavailable');return ctx.decodeAudioData(await r.arrayBuffer())}
 function startLoop(a,offset,length,volume,duration){const ctx=a.ctx,raw=a.buffer;const from=clamp(offset,0,Math.max(0,raw.duration-.1)),span=Math.min(length,raw.duration-from);if(span<=0)throw Error('Invalid excerpt');
@@ -26,13 +45,57 @@ function startLoop(a,offset,length,volume,duration){const ctx=a.ctx,raw=a.buffer
  source.start(now);if(duration>0){gain.gain.setValueAtTime(volume,now+Math.max(.05,duration-.1));gain.gain.linearRampToValueAtTime(0,now+duration);source.stop(now+duration+.01)}
  a.source=source;a.gain=gain;return source
 }
-function visibleVideo(host){if(!host)return null;if(host.matches('#pefPublicObjectViewer'))return host.querySelector('.pef-object-media > video');const single=host.querySelector(':scope > video');if(single)return single;const carousel=host.querySelector('.pef-mixed-carousel');if(!carousel)return null;const bounds=carousel.getBoundingClientRect();for(const v of carousel.querySelectorAll('video')){const r=v.parentElement.getBoundingClientRect();if(Math.min(r.right,bounds.right)-Math.max(r.left,bounds.left)>Math.min(r.width,bounds.width)*.55)return v}return null}
-function mixVideos(){if(!activeHost||!activeConfig)return;const v=visibleVideo(activeHost);for(const n of activeHost.querySelectorAll('video')){if(!mutedVideos.has(n))mutedVideos.set(n,{muted:n.muted,volume:n.volume});const audible=n===v&&activeConfig.version===1&&activeConfig.original>0;n.muted=!audible;if(audible)try{n.volume=1}catch{}}
+function visibleVideo(host){if(!host)return null;if(host.matches('#pefPublicObjectViewer,.pef-preview-card'))return host.querySelector('.pef-object-media > video,.media > video');const single=host.querySelector(':scope > video');if(single)return single;const carousel=host.querySelector('.pef-mixed-carousel');if(!carousel)return null;const bounds=carousel.getBoundingClientRect();for(const v of carousel.querySelectorAll('video')){const r=v.parentElement.getBoundingClientRect();if(Math.min(r.right,bounds.right)-Math.max(r.left,bounds.left)>Math.min(r.width,bounds.width)*.55)return v}return null}
+function mixVideos(){if(!activeHost||!activeConfig||active?.element)return;const v=visibleVideo(activeHost);for(const n of activeHost.querySelectorAll('video')){if(!mutedVideos.has(n))mutedVideos.set(n,{muted:n.muted,volume:n.volume});const audible=n===v&&activeConfig.version===1&&activeConfig.original>0;n.muted=!audible;if(audible)try{n.volume=1}catch{}}
  if(v!==lastVideo){lastVideo=v;if(v&&active?.buffer&&activeLoop===10){const remaining=Math.max(10,activeDeadline-performance.now()/1000);activeDeadline=performance.now()/1000+remaining;startLoop(active,activeConfig.start,10,activeConfig.music/100,remaining)}}}
-function play(host,t,config,button){if(activeHost===host){stop();return}stop();stopPreview();activeHost=host;activeControl=button;activeConfig=config;const token=++activeToken;let ctx;try{ctx=newContext()}catch{stop();button.textContent='♪ Retry';return}const a={ctx};active=a;button.textContent='…';button.setAttribute('aria-pressed','true');
+function playPhotoTrack(host,t,config,button,token){
+ const player=el('audio','pef-post-audio');
+ const duration=config.version===1?45:30;
+ player.hidden=true;
+ player.preload='none';
+ player.loop=config.version===1;
+ player.muted=config.music===0;
+ try{player.volume=config.music/100}catch{}
+ player.src=base+'/audio/'+t.id+'.mp3';
+ active={element:player};
+ host.append(player);
+
+ const finish=()=>{if(token===activeToken)stop()};
+ const fail=()=>{
+  if(token!==activeToken)return;
+  stop();
+  musicState(button,false,'Retry music');
+ };
+ player.addEventListener('ended',finish,{once:true});
+ player.addEventListener('pause',finish,{once:true});
+ player.addEventListener('error',fail,{once:true});
+ player.play().then(()=>{
+  if(token!==activeToken)return;
+  const deadline=performance.now()/1000+duration;
+  musicState(button,true);
+  activeTimer=setInterval(()=>{
+   if(document.hidden||!host.isConnected||performance.now()/1000>=deadline)finish();
+  },250);
+ }).catch(fail);
+}
+
+function play(host,t,config,button){
+ if(activeHost===host){stop();return}
+ stop();
+ stopPreview();
+ activeHost=host;
+ activeControl=button;
+ activeConfig=config;
+ const token=++activeToken;
+ musicState(button,true,'Loading music');
  const mixed=!!host.querySelector('video')||host.matches('#pefPublicObjectViewer')&&host.classList.contains('pef-viewer-video-active')||config.hasVideo;
- const legacy=config.version!==1;activeLoop=legacy?30:mixed?10:30;const duration=legacy?30:45;activeDeadline=performance.now()/1000+duration;
- loadBuffer(ctx,t.id).then(buffer=>{if(token!==activeToken){closeAudio(a);return}a.buffer=buffer;activeDeadline=performance.now()/1000+duration;lastVideo=visibleVideo(host);startLoop(a,activeLoop===10?config.start:0,activeLoop,config.music/100,duration);button.textContent='Ⅱ Pause';mixVideos();activeTimer=setInterval(()=>{if(!activeHost?.isConnected||document.hidden||performance.now()/1000>=activeDeadline){stop();return}mixVideos()},120)}).catch(()=>{if(token===activeToken){stop();button.textContent='♪ Retry'}})}
+ if(!mixed){playPhotoTrack(host,t,config,button,token);return}
+ let ctx;
+ try{ctx=newContext()}catch{stop();musicState(button,false,'Retry music');return}
+ const a={ctx};
+ active=a;
+ const legacy=config.version!==1;activeLoop=legacy?30:10;const duration=legacy?30:45;activeDeadline=performance.now()/1000+duration;
+ loadBuffer(ctx,t.id).then(buffer=>{if(token!==activeToken){closeAudio(a);return}a.buffer=buffer;activeDeadline=performance.now()/1000+duration;lastVideo=visibleVideo(host);startLoop(a,activeLoop===10?config.start:0,activeLoop,config.music/100,duration);musicState(button,true);mixVideos();activeTimer=setInterval(()=>{if(!activeHost?.isConnected||document.hidden||performance.now()/1000>=activeDeadline){stop();return}mixVideos()},120)}).catch(()=>{if(token===activeToken){stop();musicState(button,false,'Retry music')}})}
 function credit(t){const c=el('span','pef-sounds-credit');c.append(link(t.title+' — '+t.artist,t.source_url),document.createTextNode(' · '),link(t.license,t.license_url),document.createTextNode(' · excerpt / loop, edited'));return c}
 function mountPicker(){
  const field=document.getElementById('pefMusicTrack');if(!field||document.getElementById('pefSoundsPicker'))return;
@@ -78,14 +141,44 @@ function mountPicker(){
  create.addEventListener('click',e=>{if(e.target.closest('button[onclick="publish()"]')&&config){stopPreview();applyOriginal();write()}},true);
  if(!create.classList.contains('hidden'))load();
 }
-function mountTrack(host,value){const config=readConfig(value),t=config&&tracksById.get(config.id);if(!t||host.querySelector(':scope .pef-sounds-post-credit'))return;config.hasVideo=!!value?.hasVideo;const side=host.matches('#pefPublicObjectViewer')?host.querySelector('.pef-object-feed-actions'):host.querySelector('.side');const caption=host.matches('#pefPublicObjectViewer')?host.lastElementChild:host.querySelector('.caption');if(!side||!caption)return;const b=el('button','pef-sounds-post-button','♪ Play');b.type='button';b.setAttribute('aria-label','Play music: '+t.title+' by '+t.artist);b.setAttribute('aria-pressed','false');b.onclick=e=>{e.preventDefault();e.stopPropagation();play(host,t,config,b)};side.prepend(b);const c=el('div','pef-sounds-post-credit');c.append(credit(t));caption.append(c)}
+
+function mountTrack(host,value){
+ const config=readConfig(value),track=config&&tracksById.get(config.id);
+ if(!track||!host.isConnected||host.querySelector('.pef-sounds-post-button'))return;
+ config.hasVideo=!!value?.hasVideo;
+ const viewer=host.matches('#pefPublicObjectViewer');
+ const side=host.querySelector(viewer?'.pef-object-feed-actions':'.side');
+ const caption=viewer?host.lastElementChild:host.querySelector('.caption');
+ if(!side||!caption)return;
+ const button=el('button','pef-sounds-post-button');
+ button.type='button';
+ button.dataset.trackLabel=track.title+' by '+track.artist;
+ musicState(button,false);
+ button.onclick=event=>{event.preventDefault();event.stopPropagation();play(host,track,config,button)};
+ const videoSound=viewer?[...side.querySelectorAll('button')].find(button=>button.getAttribute('aria-label')==='Mute video'):side.querySelector('.sound-toggle');
+ if(videoSound){
+  videoSound.classList.add('pef-sounds-original-hidden');
+  videoSound.before(button);
+ }else side.prepend(button);
+ const credits=el('div','pef-sounds-post-credit');
+ credits.append(credit(track));
+ caption.insertBefore(credits,caption.querySelector(':scope > .pef-photo-dots'));
+}
+window.pefMountPostMusic=(host,value,hasVideo=false)=>{
+ const config=readConfig(value);
+ if(!config)return;
+ const mount=()=>mountTrack(host,{...config,hasVideo});
+ if(tracksById.has(config.id))mount();
+ else void loadCatalog().then(mount).catch(()=>{});
+};
+
 function hosts(){const feed=document.getElementById('feed');const bounds=feed?.getBoundingClientRect();const result=feed&&!feed.classList.contains('hidden')&&bounds?.height?[...feed.querySelectorAll('.item[data-pef-id]')].filter(host=>{const r=host.getBoundingClientRect();return r.bottom>=bounds.top-bounds.height&&r.top<=bounds.bottom+bounds.height}).map(host=>[host,host.dataset.pefId]):[];const viewer=document.querySelector('#pefPublicObjectViewer[data-pef-sound-post]');if(viewer)result.push([viewer,viewer.dataset.pefSoundPost]);return result.filter(([,id])=>validPost(id))}
 function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan()})}
 async function scan(){if(activeHost&&(!activeHost.isConnected||activeHost.closest('.hidden')||document.hidden||activeHost.matches('#feed .item')&&document.querySelector('#pefPublicObjectViewer')))stop();if(activeHost)mixVideos();
  const h=hosts();for(const [host,id] of h){const v=lookupCache.get(id);if(v?.track){mountTrack(host,v.track)}else if(!v||Date.now()-v.time>90000)pendingIds.add(id)}
  if(fetching||!pendingIds.size)return;fetching=true;const ids=[...pendingIds].slice(0,40);for(const id of ids)pendingIds.delete(id);
  try{const r=await fetch(base+'/post-tracks?'+new URLSearchParams({ids:ids.join(',')}));if(!r.ok)throw Error('Unavailable');const m=await r.json();const values=m.tracks||{};if(Object.keys(values).length)await loadCatalog();for(const id of ids)lookupCache.set(id,{track:values[id]||null,time:Date.now()});for(const [host,id] of hosts()){const t=lookupCache.get(id)?.track;if(t)mountTrack(host,t)}}catch{for(const id of ids)lookupCache.set(id,{track:null,time:Date.now()})}finally{fetching=false;if(pendingIds.size)schedule()}}
-function init(){mountPicker();const style=el('style');style.textContent=`
+function init(){mountPicker();const style=el('style');if(pageNonce)style.nonce=pageNonce;style.textContent=`
 #create #pefSoundsPicker{box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:16px 0;padding:14px;border:1px solid #525256;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:#f5f5f7;font:400 16px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 #pefSoundsPicker[hidden],#pefSoundsPicker [hidden],#trimEditor .pef-sounds-legacy-hidden{display:none!important}
 #pefSoundsPicker .pef-sounds-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
@@ -115,7 +208,7 @@ function init(){mountPicker();const style=el('style');style.textContent=`
 #pefSoundsPicker :is(button,input,select,a):focus-visible{outline:2px solid #acd0ed;outline-offset:2px}
 #pefSoundsPicker .pef-sounds-picker-credit,#pefSoundsPicker .pef-sounds-error{width:100%;min-width:0;font:400 12px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#c7c7cc;overflow-wrap:anywhere;white-space:normal}
 #pefSoundsPicker .pef-sounds-error:empty{display:none}
-.pef-sounds-post-button{color:inherit!important;background:transparent!important;border:0!important;font-size:12px!important;font-weight:600;min-width:44px;min-height:44px;white-space:nowrap;line-height:1!important;letter-spacing:-.03em}.pef-sounds-post-credit{font-size:10px!important;line-height:1.25;margin-top:5px;max-width:100%;overflow-wrap:anywhere}.pef-sounds-post-credit a{color:inherit}.pef-sounds-credit{color:inherit}
+.pef-sounds-original-hidden{display:none!important}.pef-sounds-post-button svg{width:24px;height:24px}.pef-sounds-post-button{color:inherit!important;background:transparent!important;border:0!important;font-size:12px!important;font-weight:600;min-width:44px;min-height:44px;white-space:nowrap;line-height:1!important;letter-spacing:-.03em}.pef-sounds-post-credit{font-size:10px!important;line-height:1.25;margin-top:5px;max-width:100%;overflow-wrap:anywhere}.pef-sounds-post-credit a{color:inherit}.pef-sounds-credit{color:inherit}
 `;document.head.append(style);
  observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true});for(const id of ['feed','sellerPublic']){const target=document.getElementById(id);if(target)observer.observe(target,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}
  const feed=document.getElementById('feed');feed?.addEventListener('scroll',()=>{schedule();if(activeHost?.matches('#feed .item')){const a=activeHost.getBoundingClientRect(),b=feed.getBoundingClientRect();if(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<Math.min(a.height,b.height)*.5)stop()}},{passive:true});
