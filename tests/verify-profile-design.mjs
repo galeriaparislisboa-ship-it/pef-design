@@ -92,8 +92,12 @@ async function main() {
     'Le feed mobile doit afficher les publications par lots.');
   assert.ok(home.body.includes("const initialVideos=[...feed.querySelectorAll('.item video')];"),
     'L’initialisation des vidéos doit utiliser un tableau, comme les lots suivants.');
-  assert.match(home.body, /if \(event.persisted && !document.hidden\) pefLoadCloudflareFeed\(false, true\)/,
-    'La reprise doit actualiser les données en conservant le feed si le contenu est identique.');
+  assert.match(home.body, /function pefResumeExploreFeed\(\)\s*\{\s*const feed\s*=\s*document\.getElementById\('feed'\);\s*if\s*\(document\.hidden\s*\|\|\s*!feed\s*\|\|\s*feed\.classList\.contains\('hidden'\)\s*\|\|\s*Date\.now\(\)\s*-\s*pefLastFeedReturn\s*<\s*500\s*\)\s*return;\s*pefLastFeedReturn\s*=\s*Date\.now\(\);\s*pefRestartExploreFeed\(\);/,
+    'Le retour dans Explore doit renouveler le feed une seule fois quand il est visible.');
+  assert.match(home.body, /document\.addEventListener\('visibilitychange',\s*\(\)\s*=>\s*\{\s*if\s*\(!document\.hidden\)\s*pefResumeExploreFeed\(\);/,
+    'La remise au premier plan doit relancer le mélange du feed.');
+  assert.match(home.body, /window\.addEventListener\('pageshow',\s*event\s*=>\s*\{\s*if\s*\(event\.persisted\s*&&\s*!document\.hidden\)\s*\{\s*pefResumeExploreFeed\(\);\s*pefLoadCloudflareFeed\(false,\s*true\)\.catch\(console\.warn\)/,
+    'Le retour depuis le cache de navigation doit renouveler le feed et actualiser les données.');
   assert.ok(!home.body.includes('function pefScheduleFeedRestart()'),
     'La remise au premier plan ne doit pas reconstruire le feed systématiquement.');
   assert.match(home.body, /const architectureProfile = isArchitecture && !x\.profileViewer && Boolean\(x\.sellerId\)/,
