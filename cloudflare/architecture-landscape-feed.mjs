@@ -62,7 +62,6 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
  let lastHeight = 0, lastWidth = 0, dragging = false, timer, restoreFrame = 0;
  let immersive = false, scene = null;
  let rotateControlsActive = false;
- const supportsLandscape = () => activeCategory === 'All' || activeCategory === 'Architecture';
  const rotateLabel = 'Turn your phone sideways for full screen';
 
  function updateRotateControls(next) {
@@ -96,7 +95,7 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
  }
 
  function rememberScene() {
-  if (!restoreFrame && supportsLandscape() && feed.clientWidth && feed.clientWidth === lastWidth) {
+  if (!restoreFrame && feed.clientWidth && feed.clientWidth === lastWidth) {
    scene = readScene();
    const caption = !immersive && scene?.card.querySelector(':scope > .caption');
    if (caption) portraitCaptionScroll.set(scene.card, caption.scrollTop);
@@ -126,7 +125,7 @@ const client = String.raw`function pefMeasureFeedCaption(item, caption) {
  }
 
  function size() {
-  const canRotate = supportsLandscape() && !feed.classList.contains('hidden')
+  const canRotate = !feed.classList.contains('hidden')
    && Boolean(feed.querySelector(':scope > .item'));
   const next = phoneLandscape.matches && canRotate;
   const portrait = canRotate && phonePortrait.matches;

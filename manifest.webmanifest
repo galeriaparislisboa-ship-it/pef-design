@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#101010",
   "theme_color": "#101010",
-  "orientation": "portrait",
+  "orientation": "any",
   "icons": [
     {
       "src": "/assets/branding/favicon-v8-square.png",

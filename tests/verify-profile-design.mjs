@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -67,10 +68,11 @@ async function main() {
   assert.match(profilePreview.body, /pefOpenProfileExploreCard\(item\.id,/);
   for (const html of [home.body, preview.body]) {
     assert.ok(html.includes('id="pef-architecture-landscape-feed"'), 'Le feed doit proposer le diaporama paysage.');
-    assert.match(html, /supportsLandscape = \(\) => activeCategory === 'All' \|\| activeCategory === 'Architecture'/,
-      'Le feed général et Architecture doivent partager le plein écran en paysage.');
+    assert.ok(html.includes("const canRotate = !feed.classList.contains('hidden')") && !html.includes("supportsLandscape() &&"),
+      'Le plein écran en paysage doit fonctionner dans toutes les catégories.');
+    assert.equal(JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8')).orientation, 'any');
     assert.match(html, /\[data-pef-feed-immersive\]>#feed\.feed>\.item>\.caption\s*\{[^}]*visibility:hidden!important/,
-      'Le plein écran masque la légende de toutes les publications dans ces deux feeds.');
+      'Le plein écran masque la légende de toutes les publications dans toutes les catégories.');
     assert.ok(html.includes('portraitCaptionScroll.get(saved.card)') && html.includes('-webkit-text-size-adjust:100%'),
       'Le retour en portrait doit restaurer la légende sans agrandir le texte.');
     assert.match(html, /if \(next\) button\.innerHTML = '<svg [^\n]*<rect [^\n]*<\/svg>';\s*else button\.textContent = '⚑';/,
